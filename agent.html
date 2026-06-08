@@ -321,11 +321,12 @@ function agentConsole() {
 
       // Try the real backend with a 4-second timeout.
       // On file:// or when backend is offline, falls back to rich demo data immediately.
+      const BACKEND = 'https://sentra-ai-backend.onrender.com';
       let apiPromise;
       try {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 4000);
-        apiPromise = fetch('http://localhost:8000/api/agent-scan', {
+        apiPromise = fetch(`${BACKEND}/api/agent-scan`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ supplier: this.effectiveSupplier, scan_depth: this.scanDepth }),

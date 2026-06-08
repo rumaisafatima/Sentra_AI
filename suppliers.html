@@ -489,10 +489,11 @@ function supplierHub() {
       if (!this.selected) return;
       this.aiLoading = true;
       this.aiDone = false;
+      const BACKEND = 'https://sentra-ai-backend.onrender.com';
       try {
         const controller = new AbortController();
         setTimeout(() => controller.abort(), 4000);
-        const res = await fetch('http://localhost:8000/api/supplier-summary', {
+        const res = await fetch(`${BACKEND}/api/supplier-summary`, {
           method:'POST',
           headers:{'Content-Type':'application/json'},
           body: JSON.stringify({
