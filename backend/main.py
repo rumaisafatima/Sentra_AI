@@ -13,11 +13,12 @@ app = FastAPI(title="SENTRA AI Backend", version="1.0.0", description="Agentic S
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        "https://sentra-ai-7fpw.onrender.com",  # Render frontend
-        "http://localhost:3000",                  # local dev
+        "https://sentra-ai-7fpw.onrender.com",   # Render static frontend
+        "https://sentra-ai-hy43.onrender.com",   # backend itself (health checks)
+        "http://localhost:3000",
         "http://127.0.0.1:3000",
         "null",                                   # file:// protocol
-        "*"                                       # fallback for demos
+        "*"
     ],
     allow_methods=["*"],
     allow_headers=["*"],
