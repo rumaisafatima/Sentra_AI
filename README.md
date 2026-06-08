@@ -337,7 +337,6 @@ curl -X POST https://sentra-ai-hy43.onrender.com/api/agent-scan \
 <td align="center">
 <b>Rumaisa Fatima</b><br>
 <sub>Lead Developer & Product Designer</sub><br>
-<a href="https://github.com/rumaisafatima">@rumaisafatima</a>
 </td>
 <td align="center">
 <b>M. Maaz Khan</b><br>
