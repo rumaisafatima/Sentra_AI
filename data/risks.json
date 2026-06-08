@@ -1,0 +1,44 @@
+[
+  {
+    "id": 1,
+    "supplier": "Pacific Freight Co",
+    "flag": "🇸🇬",
+    "type": "Logistics",
+    "typeIcon": "truck",
+    "description": "Port congestion at Singapore PSA terminal — 78% probability of 14–21 day delay",
+    "probability": 78,
+    "daysToImpact": "14–21",
+    "exposure": 340000,
+    "severity": "critical",
+    "affectedSKUs": ["SKU-441", "SKU-882", "SKU-1203"],
+    "totalAffectedSKUs": 14
+  },
+  {
+    "id": 2,
+    "supplier": "Fujikura Corp",
+    "flag": "🇯🇵",
+    "type": "Financial",
+    "typeIcon": "trending-down",
+    "description": "Revenue decline 18% YoY — financial stress indicators signalling potential default risk",
+    "probability": 64,
+    "daysToImpact": "30–45",
+    "exposure": 210000,
+    "severity": "high",
+    "affectedSKUs": ["SKU-201", "SKU-202"],
+    "totalAffectedSKUs": 6
+  },
+  {
+    "id": 3,
+    "supplier": "GlobalTex Ltd",
+    "flag": "🇧🇩",
+    "type": "Geopolitical",
+    "typeIcon": "globe",
+    "description": "Export restriction risk — government regulatory review underway, outcome expected in 60 days",
+    "probability": 51,
+    "daysToImpact": "45–60",
+    "exposure": 125000,
+    "severity": "high",
+    "affectedSKUs": ["SKU-551", "SKU-552", "SKU-553"],
+    "totalAffectedSKUs": 9
+  }
+]

@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SENTRA AI — Create Account</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            s900:'#0a0a0f', s800:'#12121c', s700:'#0f0f18', s600:'#2a2a3d'
+          }
+        }
+      }
+    }
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+  <style>
+    body { background-color:#0a0a0f; }
+    ::-webkit-scrollbar{width:4px}
+    ::-webkit-scrollbar-track{background:#12121c}
+    ::-webkit-scrollbar-thumb{background:#2a2a3d;border-radius:2px}
+
+    @keyframes float-up { from{opacity:0;transform:translateY(24px)} to{opacity:1;transform:translateY(0)} }
+    @keyframes pulse-g  { 0%,100%{opacity:1} 50%{opacity:.4} }
+    @keyframes spin-slow { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+    @keyframes check-pop { 0%{transform:scale(0)} 60%{transform:scale(1.2)} 100%{transform:scale(1)} }
+
+    .fade-in { animation: float-up .45s ease-out forwards; }
+    .check-pop { animation: check-pop .3s ease-out forwards; }
+    .pulse-green { animation: pulse-g 2s infinite; }
+
+    .bg-grid {
+      background-image:
+        linear-gradient(rgba(99,102,241,.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(99,102,241,.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    .orb-blue { width:480px;height:480px;background:radial-gradient(circle,rgba(99,102,241,.1) 0%,transparent 70%);border-radius:50%;position:absolute;pointer-events:none; }
+    .orb-green{ width:320px;height:320px;background:radial-gradient(circle,rgba(16,185,129,.07) 0%,transparent 70%);border-radius:50%;position:absolute;pointer-events:none; }
+
+    .card-glass {
+      background: rgba(10,10,15,.88);
+      border: 1px solid rgba(99,102,241,.18);
+      backdrop-filter: blur(20px);
+      border-radius: 1.25rem;
+    }
+
+    .input-field {
+      background: #0f0f18;
+      border: 1px solid #2a2a3d;
+      border-radius: .625rem;
+      color: #e5e7eb;
+      transition: border-color .15s;
+      width: 100%;
+      padding: .625rem .875rem;
+      font-size: .875rem;
+      outline: none;
+    }
+    .input-field:focus { border-color: rgba(99,102,241,.7); box-shadow: 0 0 0 3px rgba(99,102,241,.08); }
+    .input-field::placeholder { color: #374151; }
+    .input-field.err { border-color: rgba(244,63,94,.6) !important; }
+
+    .btn-primary {
+      background: linear-gradient(135deg,#4f46e5,#4338ca);
+      border: 1px solid rgba(99,102,241,.4);
+      border-radius: .625rem;
+      color: white;
+      font-weight: 700;
+      font-size: .875rem;
+      padding: .75rem 1rem;
+      width: 100%;
+      cursor: pointer;
+      transition: opacity .15s, transform .1s;
+    }
+    .btn-primary:hover:not(:disabled) { opacity:.92; transform:translateY(-1px); }
+    .btn-primary:active:not(:disabled) { transform:translateY(0); }
+    .btn-primary:disabled { opacity:.5; cursor:not-allowed; }
+
+    .spin-ring {
+      width:18px;height:18px;
+      border:2px solid rgba(255,255,255,.25);
+      border-top-color:#fff;
+      border-radius:50%;
+      animation:spin-slow .6s linear infinite;
+      display:inline-block;
+    }
+
+    /* Password strength bar */
+    .strength-bar { height:3px; border-radius:2px; transition:width .3s, background .3s; }
+
+    /* Requirement row */
+    .req { display:flex; align-items:center; gap:.375rem; font-size:.7rem; transition:color .2s; }
+    .req.met  { color:#34d399; }
+    .req.unmet{ color:#4b5563; }
+
+    /* Success state */
+    .success-card {
+      background: rgba(16,185,129,.08);
+      border: 1px solid rgba(16,185,129,.3);
+      border-radius: 1rem;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center py-8 relative overflow-hidden bg-grid">
+
+  <!-- Decorative orbs -->
+  <div class="orb-blue"  style="top:-80px;right:-120px"></div>
+  <div class="orb-green" style="bottom:-60px;left:-60px"></div>
+
+  <!-- Register Card -->
+  <div class="card-glass w-full max-w-md mx-4 p-8 fade-in" x-data="registerForm()" x-init="init()">
+
+    <!-- Logo -->
+    <div class="flex items-center gap-3 mb-7">
+      <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:rgba(99,102,241,.2);border:1px solid rgba(99,102,241,.4)">
+        <i data-lucide="shield" style="width:20px;height:20px;color:#6366f1"></i>
+      </div>
+      <div>
+        <div class="font-black text-white text-lg tracking-widest">SENTRA AI</div>
+        <div class="text-xs text-gray-500">Supply Chain Intelligence Platform</div>
+      </div>
+    </div>
+
+    <!-- ── SUCCESS STATE ── -->
+    <div x-show="success" x-cloak class="success-card p-6 text-center">
+      <div class="w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-4" style="background:rgba(16,185,129,.2);border:2px solid rgba(16,185,129,.5)">
+        <i data-lucide="check" style="width:28px;height:28px;color:#34d399" class="check-pop"></i>
+      </div>
+      <h2 class="text-lg font-bold text-white mb-1">Account Created!</h2>
+      <p class="text-sm text-gray-400 mb-1">Welcome to SENTRA AI, <span class="text-white font-semibold" x-text="fullName"></span>.</p>
+      <p class="text-xs text-gray-500 mb-5">Redirecting you to sign in…</p>
+      <div class="flex items-center justify-center gap-2 text-xs text-gray-500">
+        <span class="w-2 h-2 rounded-full bg-green-400 pulse-green"></span>
+        <span x-text="'Redirecting in ' + countdown + 's…'"></span>
+      </div>
+      <a href="login.html" class="block mt-4 text-sm text-indigo-400 hover:text-indigo-300 transition-colors">
+        Sign in now →
+      </a>
+    </div>
+
+    <!-- ── FORM STATE ── -->
+    <div x-show="!success">
+      <div class="mb-6">
+        <h1 class="text-2xl font-bold text-white mb-1">Create account</h1>
+        <p class="text-sm text-gray-500">Join the SENTRA AI Command Center</p>
+      </div>
+
+      <!-- Global error -->
+      <div x-show="globalError" x-cloak
+           class="mb-4 flex items-center gap-2 px-3 py-2.5 rounded-lg text-xs"
+           style="background:rgba(244,63,94,.1);border:1px solid rgba(244,63,94,.35);color:#fb7185">
+        <i data-lucide="alert-circle" style="width:13px;height:13px;flex-shrink:0"></i>
+        <span x-text="globalError"></span>
+      </div>
+
+      <form @submit.prevent="submit()" class="space-y-4">
+
+        <!-- Full Name -->
+        <div>
+          <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Full Name</label>
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2" style="color:#374151">
+              <i data-lucide="user" style="width:14px;height:14px"></i>
+            </span>
+            <input x-model="fullName"
+                   type="text"
+                   placeholder="Jane Smith"
+                   autocomplete="name"
+                   :class="errors.fullName ? 'err' : ''"
+                   class="input-field pl-9"
+                   @input="errors.fullName=''" />
+          </div>
+          <p x-show="errors.fullName" x-cloak class="text-xs text-red-400 mt-1" x-text="errors.fullName"></p>
+        </div>
+
+        <!-- Email -->
+        <div>
+          <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Work Email</label>
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2" style="color:#374151">
+              <i data-lucide="mail" style="width:14px;height:14px"></i>
+            </span>
+            <input x-model="email"
+                   type="email"
+                   placeholder="you@company.com"
+                   autocomplete="email"
+                   :class="errors.email ? 'err' : ''"
+                   class="input-field pl-9"
+                   @input="errors.email=''" />
+          </div>
+          <p x-show="errors.email" x-cloak class="text-xs text-red-400 mt-1" x-text="errors.email"></p>
+        </div>
+
+        <!-- Role -->
+        <div>
+          <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Role</label>
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2" style="color:#374151">
+              <i data-lucide="briefcase" style="width:14px;height:14px"></i>
+            </span>
+            <select x-model="role"
+                    :class="errors.role ? 'err' : ''"
+                    class="input-field pl-9 appearance-none"
+                    style="background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%234b5563' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E\");background-repeat:no-repeat;background-position:right .75rem center">
+              <option value="">— Select your role —</option>
+              <option value="Procurement Manager">Procurement Manager</option>
+              <option value="Supply Chain Analyst">Supply Chain Analyst</option>
+              <option value="Risk Officer">Risk Officer</option>
+              <option value="Operations Director">Operations Director</option>
+              <option value="CFO / Finance">CFO / Finance</option>
+              <option value="Analyst">Analyst</option>
+              <option value="Administrator">Administrator</option>
+            </select>
+          </div>
+          <p x-show="errors.role" x-cloak class="text-xs text-red-400 mt-1" x-text="errors.role"></p>
+        </div>
+
+        <!-- Password -->
+        <div>
+          <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Password</label>
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2" style="color:#374151">
+              <i data-lucide="lock" style="width:14px;height:14px"></i>
+            </span>
+            <input x-model="password"
+                   :type="showPw ? 'text' : 'password'"
+                   placeholder="Create a strong password"
+                   autocomplete="new-password"
+                   :class="errors.password ? 'err' : ''"
+                   class="input-field pl-9 pr-10"
+                   @input="errors.password=''" />
+            <button type="button" @click="showPw=!showPw"
+                    class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300 transition-colors">
+              <i :data-lucide="showPw ? 'eye-off' : 'eye'" style="width:14px;height:14px"></i>
+            </button>
+          </div>
+          <!-- Strength bar -->
+          <div class="mt-2 flex gap-1">
+            <template x-for="i in 4" :key="i">
+              <div class="flex-1 h-1 rounded-full transition-all duration-300"
+                   :style="i <= pwStrength ? (pwStrength<=1 ? 'background:#f43f5e' : pwStrength<=2 ? 'background:#f59e0b' : pwStrength<=3 ? 'background:#6366f1' : 'background:#10b981') : 'background:#2a2a3d'">
+              </div>
+            </template>
+            <span class="text-xs ml-1 font-medium"
+              :class="pwStrength<=1 ? 'text-red-400' : pwStrength<=2 ? 'text-amber-400' : pwStrength<=3 ? 'text-indigo-400' : 'text-green-400'"
+              x-text="['','Weak','Fair','Good','Strong'][pwStrength] || ''"></span>
+          </div>
+          <!-- Requirements -->
+          <div class="mt-2 grid grid-cols-2 gap-1">
+            <div class="req" :class="password.length >= 8 ? 'met' : 'unmet'">
+              <i :data-lucide="password.length >= 8 ? 'check-circle' : 'circle'" style="width:10px;height:10px"></i>
+              8+ characters
+            </div>
+            <div class="req" :class="/[A-Z]/.test(password) ? 'met' : 'unmet'">
+              <i :data-lucide="/[A-Z]/.test(password) ? 'check-circle' : 'circle'" style="width:10px;height:10px"></i>
+              Uppercase letter
+            </div>
+            <div class="req" :class="/[0-9]/.test(password) ? 'met' : 'unmet'">
+              <i :data-lucide="/[0-9]/.test(password) ? 'check-circle' : 'circle'" style="width:10px;height:10px"></i>
+              Number
+            </div>
+            <div class="req" :class="/[^A-Za-z0-9]/.test(password) ? 'met' : 'unmet'">
+              <i :data-lucide="/[^A-Za-z0-9]/.test(password) ? 'check-circle' : 'circle'" style="width:10px;height:10px"></i>
+              Special character
+            </div>
+          </div>
+          <p x-show="errors.password" x-cloak class="text-xs text-red-400 mt-1" x-text="errors.password"></p>
+        </div>
+
+        <!-- Confirm Password -->
+        <div>
+          <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Confirm Password</label>
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2" style="color:#374151">
+              <i data-lucide="lock" style="width:14px;height:14px"></i>
+            </span>
+            <input x-model="confirmPw"
+                   :type="showConfirmPw ? 'text' : 'password'"
+                   placeholder="Re-enter your password"
+                   autocomplete="new-password"
+                   :class="errors.confirmPw ? 'err' : (confirmPw && confirmPw === password ? 'border-green-500/50' : '')"
+                   class="input-field pl-9 pr-10"
+                   @input="errors.confirmPw=''" />
+            <button type="button" @click="showConfirmPw=!showConfirmPw"
+                    class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300 transition-colors">
+              <i :data-lucide="showConfirmPw ? 'eye-off' : 'eye'" style="width:14px;height:14px"></i>
+            </button>
+            <!-- Match indicator -->
+            <span x-show="confirmPw && confirmPw === password"
+                  class="absolute right-9 top-1/2 -translate-y-1/2 text-green-400">
+              <i data-lucide="check-circle" style="width:13px;height:13px"></i>
+            </span>
+          </div>
+          <p x-show="errors.confirmPw" x-cloak class="text-xs text-red-400 mt-1" x-text="errors.confirmPw"></p>
+        </div>
+
+        <!-- Terms -->
+        <div class="flex items-start gap-2">
+          <input id="terms" x-model="acceptTerms" type="checkbox"
+                 class="w-4 h-4 mt-0.5 flex-shrink-0" style="accent-color:#6366f1" />
+          <label for="terms" class="text-xs text-gray-400 cursor-pointer leading-relaxed">
+            I agree to the
+            <a href="#" class="text-indigo-400 hover:text-indigo-300">Terms of Service</a>
+            and
+            <a href="#" class="text-indigo-400 hover:text-indigo-300">Privacy Policy</a>
+          </label>
+        </div>
+        <p x-show="errors.terms" x-cloak class="text-xs text-red-400 -mt-2" x-text="errors.terms"></p>
+
+        <!-- Submit -->
+        <button type="submit" class="btn-primary" :disabled="loading">
+          <span x-show="!loading" class="flex items-center justify-center gap-2">
+            <i data-lucide="user-plus" style="width:15px;height:15px"></i>
+            Create My Account
+          </span>
+          <span x-show="loading" class="flex items-center justify-center gap-2">
+            <span class="spin-ring"></span> Creating account…
+          </span>
+        </button>
+      </form>
+
+      <!-- Sign in link -->
+      <p class="text-center text-xs text-gray-500 mt-5">
+        Already have an account?
+        <a href="login.html" class="text-indigo-400 hover:text-indigo-300 font-medium transition-colors ml-1">Sign in →</a>
+      </p>
+    </div>
+
+  </div>
+
+  <script>
+    function registerForm() {
+      return {
+        fullName: '',
+        email: '',
+        role: '',
+        password: '',
+        confirmPw: '',
+        acceptTerms: false,
+        showPw: false,
+        showConfirmPw: false,
+        loading: false,
+        success: false,
+        globalError: '',
+        countdown: 3,
+        errors: { fullName:'', email:'', role:'', password:'', confirmPw:'', terms:'' },
+
+        init() {
+          if (localStorage.getItem('sentra_auth') || sessionStorage.getItem('sentra_auth')) {
+            window.location.replace('index.html');
+          }
+          this.$nextTick(() => lucide.createIcons());
+          this.$watch('password', () => this.$nextTick(() => lucide.createIcons()));
+          this.$watch('confirmPw', () => this.$nextTick(() => lucide.createIcons()));
+          this.$watch('showPw', () => this.$nextTick(() => lucide.createIcons()));
+          this.$watch('showConfirmPw', () => this.$nextTick(() => lucide.createIcons()));
+        },
+
+        get pwStrength() {
+          const p = this.password;
+          if (!p) return 0;
+          let score = 0;
+          if (p.length >= 8)              score++;
+          if (/[A-Z]/.test(p))            score++;
+          if (/[0-9]/.test(p))            score++;
+          if (/[^A-Za-z0-9]/.test(p))     score++;
+          return score;
+        },
+
+        validate() {
+          let ok = true;
+          this.errors = { fullName:'', email:'', role:'', password:'', confirmPw:'', terms:'' };
+
+          if (!this.fullName.trim() || this.fullName.trim().length < 2) {
+            this.errors.fullName = 'Full name must be at least 2 characters.'; ok = false;
+          }
+          if (!this.email.trim()) {
+            this.errors.email = 'Email is required.'; ok = false;
+          } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.email)) {
+            this.errors.email = 'Enter a valid email address.'; ok = false;
+          }
+          if (!this.role) {
+            this.errors.role = 'Please select your role.'; ok = false;
+          }
+          if (!this.password) {
+            this.errors.password = 'Password is required.'; ok = false;
+          } else if (this.password.length < 8) {
+            this.errors.password = 'Password must be at least 8 characters.'; ok = false;
+          } else if (this.pwStrength < 2) {
+            this.errors.password = 'Password is too weak. Add uppercase letters, numbers, or symbols.'; ok = false;
+          }
+          if (!this.confirmPw) {
+            this.errors.confirmPw = 'Please confirm your password.'; ok = false;
+          } else if (this.confirmPw !== this.password) {
+            this.errors.confirmPw = 'Passwords do not match.'; ok = false;
+          }
+          if (!this.acceptTerms) {
+            this.errors.terms = 'You must accept the Terms of Service to continue.'; ok = false;
+          }
+          return ok;
+        },
+
+        async submit() {
+          this.globalError = '';
+          if (!this.validate()) return;
+
+          this.loading = true;
+          await new Promise(r => setTimeout(r, 800));
+
+          // Check for duplicate email
+          const users = JSON.parse(localStorage.getItem('sentra_users') || '[]');
+          const reserved = ['admin@sentra.ai','demo@sentra.ai'];
+          const allEmails = [...reserved, ...users.map(u => u.email.toLowerCase())];
+
+          if (allEmails.includes(this.email.toLowerCase())) {
+            this.globalError = 'An account with this email already exists. Please sign in instead.';
+            this.loading = false;
+            this.$nextTick(() => lucide.createIcons());
+            return;
+          }
+
+          // Save new user
+          users.push({
+            email:    this.email.toLowerCase(),
+            name:     this.fullName.trim(),
+            role:     this.role,
+            password: this.password,
+            createdAt: Date.now()
+          });
+          localStorage.setItem('sentra_users', JSON.stringify(users));
+
+          this.loading = false;
+          this.success = true;
+          this.$nextTick(() => lucide.createIcons());
+
+          // Countdown redirect
+          const tick = setInterval(() => {
+            this.countdown--;
+            if (this.countdown <= 0) {
+              clearInterval(tick);
+              window.location.replace('login.html');
+            }
+          }, 1000);
+        }
+      }
+    }
+  </script>
+</body>
+</html>

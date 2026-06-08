@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SENTRA AI — Agent Console</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config={theme:{extend:{colors:{s900:'#0a0a0f',s800:'#12121c',s700:'#0f0f18',s600:'#2a2a3d'}}}}</script>
+  <script src="auth.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+  <style>
+    body{background:#0a0a0f}
+    .card{background:#12121c;border:1px solid #2a2a3d;border-radius:.75rem}
+    .pulse-green{animation:pg 2s infinite}@keyframes pg{0%,100%{opacity:1}50%{opacity:.4}}
+    .dot-pulse span{display:inline-block;width:7px;height:7px;border-radius:50%;background:#6366f1;animation:dp 1.2s infinite}
+    .dot-pulse span:nth-child(2){animation-delay:.2s}.dot-pulse span:nth-child(3){animation-delay:.4s}
+    @keyframes dp{0%,80%,100%{transform:scale(.6);opacity:.4}40%{transform:scale(1);opacity:1}}
+    .step-enter{animation:se .3s ease-out}@keyframes se{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:translateX(0)}}
+    .result-enter{animation:re .4s ease-out}@keyframes re{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+    ::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:#12121c}::-webkit-scrollbar-thumb{background:#2a2a3d;border-radius:2px}
+  </style>
+</head>
+<body class="text-gray-100 min-h-screen flex">
+
+<!-- SIDEBAR -->
+<aside class="w-60 flex-shrink-0 flex flex-col min-h-screen fixed left-0 top-0 z-50" style="background:#0a0a0f;border-right:1px solid #2a2a3d">
+  <div class="p-5 border-b" style="border-color:#2a2a3d">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg flex items-center justify-center" style="background:rgba(99,102,241,.2);border:1px solid rgba(99,102,241,.4)">
+        <i data-lucide="shield" style="width:18px;height:18px;color:#6366f1"></i>
+      </div>
+      <div><div class="font-bold text-white text-base tracking-widest">SENTRA</div><div class="text-xs text-gray-500">Supply Chain AI</div></div>
+    </div>
+  </div>
+  <nav class="flex-1 p-3 space-y-1">
+    <a href="index.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors">
+      <i data-lucide="layout-dashboard" style="width:16px;height:16px"></i> Command Center</a>
+    <a href="suppliers.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors">
+      <i data-lucide="building-2" style="width:16px;height:16px"></i> Supplier Hub</a>
+    <a href="agent.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-white text-sm font-medium" style="background:rgba(99,102,241,.12);border-left:3px solid #6366f1">
+      <i data-lucide="bot" style="width:16px;height:16px;color:#6366f1"></i> Agent Console</a>
+    <a href="playbook.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors">
+      <i data-lucide="shield-alert" style="width:16px;height:16px"></i> Disruption Playbook</a>
+    <a href="chat.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors">
+      <i data-lucide="message-circle" style="width:16px;height:16px"></i> Procurement Chat</a>
+    <a href="timeline.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors">
+      <i data-lucide="gantt-chart" style="width:16px;height:16px"></i> Risk Timeline</a>
+  </nav>
+  <div class="p-4 border-t" style="border-color:#2a2a3d">
+    <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-green-400 pulse-green"></span><span class="text-xs text-gray-400">6 Agents Active</span></div>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<div class="ml-60 flex-1 flex flex-col" x-data="agentConsole()" x-init="init()">
+
+  <!-- Header -->
+  <header class="px-8 py-4 flex items-center justify-between border-b sticky top-0 z-40" style="background:#0a0a0f;border-color:#2a2a3d">
+    <div>
+      <h1 class="text-xl font-bold text-white">Agent Console</h1>
+      <p class="text-xs text-gray-500">Live intelligence scanning · Powered by Sentinel Agent</p>
+    </div>
+    <div class="flex items-center gap-3">
+      <span class="flex items-center gap-2 text-xs px-3 py-1.5 rounded-full" style="background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.3);color:#34d399">
+        <span class="w-2 h-2 rounded-full bg-green-400 pulse-green"></span> Sentinel Agent Online
+      </span>
+      <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white" style="background:#4f46e5" x-data x-text="(window.SENTRA_SESSION && window.SENTRA_SESSION.initials) || 'MM'"></div>
+      <button @click="sentraLogout()" x-data class="text-xs text-gray-500 hover:text-red-400 transition-colors flex items-center gap-1">
+        <i data-lucide="log-out" style="width:13px;height:13px"></i>
+      </button>
+    </div>
+  </header>
+
+  <main class="flex-1 p-8">
+    <div class="grid grid-cols-5 gap-6">
+
+      <!-- LEFT: Control Panel (2 cols) -->
+      <div class="col-span-2 space-y-5">
+        <div class="card p-6">
+          <div class="flex items-center gap-3 mb-5">
+            <div class="w-10 h-10 rounded-lg flex items-center justify-center" style="background:rgba(244,63,94,.15);border:1px solid rgba(244,63,94,.3)">
+              <i data-lucide="eye" style="width:20px;height:20px;color:#fb7185"></i>
+            </div>
+            <div>
+              <h2 class="font-bold text-white">Sentinel Agent</h2>
+              <p class="text-xs text-gray-500">Live Risk Intelligence Scanner</p>
+            </div>
+          </div>
+
+          <!-- Supplier Select -->
+          <div class="mb-4">
+            <label class="text-xs font-semibold text-gray-400 uppercase tracking-wider block mb-2">Target Supplier</label>
+            <select x-model="supplierInput" class="w-full text-sm text-gray-200 rounded-lg px-3 py-2.5 focus:outline-none focus:border-indigo-500 border" style="background:#0f0f18;border-color:#2a2a3d">
+              <option value="">— Select a supplier —</option>
+              <option>Pacific Freight Co (Logistics · Singapore)</option>
+              <option>Fujikura Corp (Electronics · Japan)</option>
+              <option>PolyPak Industries (Packaging · China)</option>
+              <option>GlobalTex Ltd (Textiles · Bangladesh)</option>
+              <option>ChemSource GmbH (Chemicals · Germany)</option>
+              <option>Metro Metals Inc (Raw Materials · USA)</option>
+              <option>Apex Fasteners (Components · Mexico)</option>
+              <option>NovaCast Foundry (Castings · India)</option>
+              <option>KarachiTex Mills (Textiles · Pakistan)</option>
+              <option>Istanbul Steel Works (Raw Materials · Türkiye)</option>
+              <option>Gulf Logistics FZE (Logistics · UAE)</option>
+              <option>Monaco Precision Parts (Components · Monaco)</option>
+              <option>SwissPharm AG (Chemicals · Switzerland)</option>
+              <option value="__custom__">Custom supplier name…</option>
+            </select>
+            <input x-show="supplierInput==='__custom__'" x-model="customSupplier" type="text" placeholder="Enter supplier name…" class="mt-2 w-full text-sm text-gray-200 rounded-lg px-3 py-2.5 focus:outline-none focus:border-indigo-500 border" style="background:#0f0f18;border-color:#2a2a3d;display:none" />
+          </div>
+
+          <!-- Scan Depth -->
+          <div class="mb-5">
+            <label class="text-xs font-semibold text-gray-400 uppercase tracking-wider block mb-2">Scan Depth</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button @click="scanDepth='quick'" :class="scanDepth==='quick' ? 'border-indigo-500 text-indigo-400' : 'border-s600 text-gray-500 hover:text-gray-300'"
+                class="p-3 rounded-lg border text-left transition-colors" :style="scanDepth==='quick' ? 'background:rgba(99,102,241,.12)' : 'background:#0f0f18'">
+                <i data-lucide="zap" style="width:14px;height:14px" class="mb-1"></i>
+                <p class="text-xs font-semibold">Quick Scan</p>
+                <p class="text-xs text-gray-600 mt-0.5">30-day window · ~2s</p>
+              </button>
+              <button @click="scanDepth='deep'" :class="scanDepth==='deep' ? 'border-indigo-500 text-indigo-400' : 'border-s600 text-gray-500 hover:text-gray-300'"
+                class="p-3 rounded-lg border text-left transition-colors" :style="scanDepth==='deep' ? 'background:rgba(99,102,241,.12)' : 'background:#0f0f18'">
+                <i data-lucide="search" style="width:14px;height:14px" class="mb-1"></i>
+                <p class="text-xs font-semibold">Deep Scan</p>
+                <p class="text-xs text-gray-600 mt-0.5">90-day window · ~3s</p>
+              </button>
+            </div>
+          </div>
+
+          <!-- Activate Button -->
+          <button @click="runScan()" :disabled="scanning || !effectiveSupplier"
+            class="w-full py-3 rounded-lg font-bold text-sm transition-all"
+            :class="scanning ? 'text-gray-500 cursor-not-allowed' : !effectiveSupplier ? 'text-gray-600 cursor-not-allowed' : 'text-white hover:opacity-90'"
+            :style="scanning || !effectiveSupplier ? 'background:#2a2a3d' : 'background:linear-gradient(135deg,#6366f1,#4f46e5);box-shadow:0 0 15px rgba(99,102,241,.3)'">
+            <span x-show="!scanning" class="flex items-center justify-center gap-2">
+              <i data-lucide="bot" style="width:16px;height:16px"></i> Activate Sentinel Agent
+            </span>
+            <span x-show="scanning" class="flex items-center justify-center gap-2">
+              <div class="dot-pulse"><span></span><span></span><span></span></div>
+              Agent Running…
+            </span>
+          </button>
+        </div>
+
+        <!-- Step Progress -->
+        <div x-show="scanning || result" class="card p-5 space-y-2.5">
+          <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Agent Activity Log</p>
+          <template x-for="(step, si) in steps" :key="si">
+            <div class="flex items-center gap-3 text-xs step-enter">
+              <div class="w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0"
+                :style="completedSteps.includes(si) ? 'background:rgba(16,185,129,.2);border:1px solid rgba(16,185,129,.4)' : si===currentStep && scanning ? 'background:rgba(99,102,241,.2);border:1px solid rgba(99,102,241,.4)' : 'background:#2a2a3d'">
+                <span x-show="completedSteps.includes(si)" class="text-green-400" style="font-size:9px">✓</span>
+                <span x-show="si===currentStep && scanning" class="w-2 h-2 rounded-full bg-indigo-400 pulse-green"></span>
+                <span x-show="!completedSteps.includes(si) && !(si===currentStep && scanning)" class="w-1.5 h-1.5 rounded-full bg-s600"></span>
+              </div>
+              <span :class="completedSteps.includes(si) ? 'text-green-400' : si===currentStep && scanning ? 'text-indigo-300' : 'text-gray-600'" x-text="step"></span>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <!-- RIGHT: Results + Audit Log (3 cols) -->
+      <div class="col-span-3 space-y-5">
+
+        <!-- Placeholder when no result -->
+        <div x-show="!result && !scanning" class="card p-12 flex flex-col items-center justify-center text-center" style="min-height:340px">
+          <div class="w-16 h-16 rounded-2xl flex items-center justify-center mb-4" style="background:rgba(99,102,241,.1);border:1px solid rgba(99,102,241,.2)">
+            <i data-lucide="bot" style="width:32px;height:32px;color:#6366f1"></i>
+          </div>
+          <h3 class="text-white font-semibold mb-2">Sentinel Agent Ready</h3>
+          <p class="text-sm text-gray-500 max-w-xs">Select a supplier and activate the agent to generate a live risk intelligence report.</p>
+        </div>
+
+        <!-- Scan Result -->
+        <div x-show="result" class="card p-6 result-enter" style="display:none">
+          <div class="flex items-start justify-between mb-5">
+            <div>
+              <p class="text-xs text-gray-500 uppercase tracking-wider mb-1">Scan Complete</p>
+              <h2 class="text-lg font-bold text-white" x-text="lastScanned"></h2>
+            </div>
+            <div class="text-right">
+              <div class="text-3xl font-black mb-1"
+                :class="result?.risk_score>=65 ? 'text-red-400' : result?.risk_score>=40 ? 'text-amber-400' : 'text-green-400'"
+                x-text="result?.risk_score"></div>
+              <span class="text-xs px-2 py-0.5 rounded-full font-bold"
+                :class="result?.risk_score>=65 ? 'text-red-400' : result?.risk_score>=40 ? 'text-amber-400' : 'text-green-400'"
+                :style="result?.risk_score>=65 ? 'background:rgba(244,63,94,.15);border:1px solid rgba(244,63,94,.35)' : result?.risk_score>=40 ? 'background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.35)' : 'background:rgba(16,185,129,.15);border:1px solid rgba(16,185,129,.35)'"
+                x-text="(result?.risk_level || '') + ' RISK'"></span>
+            </div>
+          </div>
+
+          <!-- Confidence bar -->
+          <div class="mb-5">
+            <div class="flex justify-between text-xs text-gray-500 mb-1">
+              <span>Agent Confidence</span><span class="text-white font-medium" x-text="(result?.confidence || 0) + '%'"></span>
+            </div>
+            <div class="h-1.5 rounded-full" style="background:#2a2a3d">
+              <div class="h-1.5 rounded-full bg-indigo-500 transition-all duration-700" :style="'width:' + (result?.confidence || 0) + '%'"></div>
+            </div>
+          </div>
+
+          <!-- Risk Drivers -->
+          <div class="mb-5">
+            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Risk Drivers Identified</p>
+            <div class="space-y-2">
+              <template x-for="(d, di) in result?.risk_drivers || []" :key="di">
+                <div class="flex items-start gap-3 p-3 rounded-lg text-xs" style="background:#0f0f18;border:1px solid #2a2a3d">
+                  <span class="w-5 h-5 rounded flex items-center justify-center text-xs font-bold flex-shrink-0 mt-0.5" style="background:#2a2a3d;color:#9ca3af" x-text="di+1"></span>
+                  <span class="text-gray-300" x-text="d"></span>
+                </div>
+              </template>
+            </div>
+          </div>
+
+          <!-- Summary + Recommendation -->
+          <div class="grid grid-cols-2 gap-4 mb-5">
+            <div class="rounded-lg p-3" style="background:#0f0f18;border:1px solid #2a2a3d">
+              <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Intelligence Summary</p>
+              <p class="text-xs text-gray-300 leading-relaxed" x-text="result?.summary"></p>
+            </div>
+            <div class="rounded-lg p-3" style="background:rgba(99,102,241,.08);border:1px solid rgba(99,102,241,.25)">
+              <p class="text-xs font-semibold text-indigo-400 uppercase tracking-wider mb-2">⚡ Recommended Action</p>
+              <p class="text-xs text-gray-300 leading-relaxed" x-text="result?.recommended_action"></p>
+            </div>
+          </div>
+
+          <!-- Actions -->
+          <div class="flex gap-3 pt-4 border-t" style="border-color:#2a2a3d">
+            <a href="playbook.html" class="flex-1 py-2 text-center rounded-lg text-xs font-semibold text-white transition-colors" style="background:#dc2626">
+              Generate Disruption Playbook →
+            </a>
+            <button @click="toast('Added to continuous monitoring ✓')" class="px-4 py-2 rounded-lg text-xs font-medium text-gray-400 border hover:bg-s700 transition-colors" style="border-color:#2a2a3d">
+              Add to Watch List
+            </button>
+          </div>
+        </div>
+
+        <!-- Audit Log -->
+        <div class="card p-5">
+          <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-4">Session Audit Log</p>
+          <table class="w-full text-xs">
+            <thead>
+              <tr class="text-gray-600 border-b" style="border-color:#2a2a3d">
+                <th class="text-left pb-2">#</th>
+                <th class="text-left pb-2">Supplier</th>
+                <th class="text-left pb-2">Risk Score</th>
+                <th class="text-left pb-2">Time</th>
+                <th class="text-left pb-2">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="(log, li) in auditLog" :key="li">
+                <tr class="border-b" style="border-color:#0f0f18">
+                  <td class="py-2 text-gray-600" x-text="auditLog.length - li"></td>
+                  <td class="py-2 text-gray-300 font-medium" x-text="log.supplier"></td>
+                  <td class="py-2">
+                    <span class="px-2 py-0.5 rounded-full font-bold"
+                      :class="log.score>=65 ? 'text-red-400' : log.score>=40 ? 'text-amber-400' : 'text-green-400'"
+                      :style="log.score>=65 ? 'background:rgba(244,63,94,.15)' : log.score>=40 ? 'background:rgba(245,158,11,.15)' : 'background:rgba(16,185,129,.15)'"
+                      x-text="log.score"></span>
+                  </td>
+                  <td class="py-2 text-gray-600" x-text="log.time"></td>
+                  <td class="py-2 text-gray-500" x-text="log.action"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Toast -->
+  <div x-show="toastMsg" x-transition class="fixed bottom-6 right-6 px-4 py-3 rounded-lg text-sm font-medium text-white z-50" style="background:#16a34a;display:none" x-text="toastMsg"></div>
+</div>
+
+<script>
+function agentConsole() {
+  return {
+    supplierInput: '',
+    customSupplier: '',
+    scanDepth: 'quick',
+    scanning: false,
+    steps: [
+      'Initializing threat intelligence feeds…',
+      'Scanning financial news & filings…',
+      'Analyzing sentiment signals…',
+      'Cross-referencing supplier risk database…',
+      'Computing composite risk score…',
+      'Generating risk intelligence report…'
+    ],
+    completedSteps: [],
+    currentStep: -1,
+    result: null,
+    lastScanned: '',
+    toastMsg: '',
+    auditLog: [
+      { supplier:'Pacific Freight Co', score:77, time:'5 min ago', action:'Playbook generated' },
+      { supplier:'Fujikura Corp', score:71, time:'2 hrs ago', action:'Alert sent to team' },
+      { supplier:'Metro Metals Inc', score:23, time:'1 day ago', action:'No action required' }
+    ],
+
+    get effectiveSupplier() {
+      if (this.supplierInput === '__custom__') return this.customSupplier.trim();
+      return this.supplierInput ? this.supplierInput.split(' (')[0] : '';
+    },
+
+    init() {
+      this.$nextTick(() => lucide.createIcons());
+    },
+
+    async runScan() {
+      if (!this.effectiveSupplier || this.scanning) return;
+      this.scanning = true;
+      this.result = null;
+      this.completedSteps = [];
+      this.currentStep = 0;
+      this.lastScanned = this.effectiveSupplier;
+
+      // Try the real backend with a 4-second timeout.
+      // On file:// or when backend is offline, falls back to rich demo data immediately.
+      let apiPromise;
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 4000);
+        apiPromise = fetch('http://localhost:8000/api/agent-scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ supplier: this.effectiveSupplier, scan_depth: this.scanDepth }),
+          signal: controller.signal
+        }).then(r => r.json()).catch(() => {
+          clearTimeout(timeoutId);
+          return this.fallbackResult();
+        });
+      } catch(e) {
+        apiPromise = Promise.resolve(this.fallbackResult());
+      }
+
+      // Animate progress steps
+      for (let i = 0; i < this.steps.length - 1; i++) {
+        this.currentStep = i;
+        await new Promise(r => setTimeout(r, 600));
+        this.completedSteps.push(i);
+      }
+
+      // Resolve result (real or fallback)
+      const data = await Promise.race([
+        apiPromise,
+        new Promise(r => setTimeout(() => r(this.fallbackResult()), 4500))
+      ]);
+
+      this.currentStep = 5;
+      await new Promise(r => setTimeout(r, 350));
+      this.completedSteps.push(5);
+      this.result = data;
+      this.scanning = false;
+
+      this.auditLog.unshift({
+        supplier: this.effectiveSupplier,
+        score: data.risk_score || 0,
+        time: 'just now',
+        action: data.risk_level === 'CRITICAL' || data.risk_level === 'HIGH' ? 'Alert generated' : 'No action required'
+      });
+      this.$nextTick(() => lucide.createIcons());
+    },
+
+    fallbackResult() {
+      // Supplier-specific realistic demo data so every scan feels meaningful
+      const profiles = {
+        'Pacific Freight Co': { risk_score:77, risk_level:'CRITICAL', confidence:91,
+          risk_drivers:[
+            'Port congestion at Singapore PSA Terminal — 78% probability of 14-21 day delay window',
+            'South China Sea routing disruption — alternate lane adds 6-9 days and 12% cost premium',
+            'Vessel booking capacity shortage — peak season demand outpacing available slots by 34%'
+          ],
+          summary:'Pacific Freight Co presents critical logistics risk driven by severe PSA Terminal congestion with a 78% disruption probability. Immediate re-routing and alternative carrier pre-qualification is essential to protect $340K in exposed shipment value.',
+          recommended_action:'Pre-book capacity with Metro Logistics USA within 48 hours and trigger safety stock build for SKU-441, SKU-882, and SKU-1203.'
+        },
+        'Fujikura Corp': { risk_score:71, risk_level:'HIGH', confidence:86,
+          risk_drivers:[
+            'Financial stress — Q3 revenue declined 18% YoY, working capital covenant under pressure',
+            'Japan-China trade tension — tariff escalation risk on electronics components, 64% probability',
+            'Nagoya port operating at 94% capacity — 5-7 day average delay on outbound shipments'
+          ],
+          summary:'Fujikura Corp is under significant financial and geopolitical stress with a deteriorating revenue trajectory and port-side logistics pressure. The combination of working capital strain and tariff escalation risk creates compounding supply continuity risk.',
+          recommended_action:'Request updated financial statements and initiate qualification of a secondary electronics supplier in South Korea or Taiwan within 30 days.'
+        },
+        'PolyPak Industries': { risk_score:58, risk_level:'MEDIUM', confidence:79,
+          risk_drivers:[
+            'US-China tariff uncertainty — export pricing volatility creating 15-22% cost variance on POs',
+            'Shenzhen port congestion — 7-10 day average delay reported consistently since Q3',
+            'EU packaging compliance gap — new regulations effective Q1 require documentation not yet filed'
+          ],
+          summary:'PolyPak Industries carries moderate risk with persistent port delays and an emerging regulatory compliance gap for EU markets. Cost volatility from tariff uncertainty is affecting forward purchasing accuracy.',
+          recommended_action:'Initiate EU REACH documentation request immediately and add 2 weeks buffer to all Q1 packaging orders to absorb Shenzhen congestion delays.'
+        },
+        'GlobalTex Ltd': { risk_score:64, risk_level:'HIGH', confidence:83,
+          risk_drivers:[
+            'Bangladesh export restriction regulatory review — outcome expected in 60 days, 51% restriction probability',
+            'Working capital stress — payment delays reported by 2 peer manufacturers in same industrial zone',
+            'OEKO-TEX certification expires in 45 days — renewal process not yet confirmed by supplier contact'
+          ],
+          summary:'GlobalTex Ltd is facing escalating geopolitical and financial risk with a live export restriction review and working capital pressure. The certification expiry timeline adds a compliance dimension that could affect shipment clearance.',
+          recommended_action:'Escalate OEKO-TEX renewal to a named procurement contact, request payment performance references, and identify one alternative textile supplier as contingency within 21 days.'
+        },
+        'NovaCast Foundry': { risk_score:55, risk_level:'MEDIUM', confidence:77,
+          risk_drivers:[
+            'Monsoon season infrastructure risk — road transport delays to port expected through September',
+            'Power grid reliability in Gujarat region — outages averaging 4-6 hours/week, limited generator backup',
+            'Moderate leverage ratio — credit facility covenant headroom estimated at 18% margin'
+          ],
+          summary:'NovaCast Foundry presents moderate operational risk concentrated around seasonal infrastructure challenges and energy reliability in the Gujarat production region. Financial metrics are within acceptable range but warrant monitoring.',
+          recommended_action:'Request updated Q3 production schedule with monsoon contingency plan and confirm backup power capacity before placing orders with delivery dates in July-September.'
+        },
+        'KarachiTex Mills': { risk_score:68, risk_level:'HIGH', confidence:82,
+          risk_drivers:[
+            'Regional geopolitical instability — export disruption probability elevated to 62% per intelligence feeds',
+            'PKR currency depreciation 22% YTD — USD-denominated contract pricing under severe upward pressure',
+            'Karachi port congestion — 8-12 day average delay on containerised shipments, worsening since Q2'
+          ],
+          summary:'KarachiTex Mills carries high supply chain risk driven by compounding geopolitical, currency, and logistics pressures in Pakistan. The combination of port congestion and currency stress creates significant cost and continuity exposure.',
+          recommended_action:'Pre-qualify a secondary textiles supplier in Vietnam or Sri Lanka within 30 days and add 4 weeks of safety stock buffer to cover potential Karachi port disruption window.'
+        },
+        'Istanbul Steel Works': { risk_score:52, risk_level:'MEDIUM', confidence:79,
+          risk_drivers:[
+            'TRY hyperinflation exposure — 35% annual lira depreciation creating significant contract repricing risk',
+            'Bosphorus Strait transit monitoring — elevated naval activity causing 2-3 day routing variance',
+            'Natural gas supply constraints — partner facilities reporting 15% production reduction since October'
+          ],
+          summary:'Istanbul Steel Works presents moderate risk primarily driven by Turkish macroeconomic volatility and energy supply constraints affecting production capacity. The Bosphorus transit risk remains low-level but warrants ongoing monitoring.',
+          recommended_action:'Renegotiate contract pricing to include currency adjustment clauses and build 3 weeks of steel inventory buffer ahead of winter when energy constraints typically intensify.'
+        },
+        'Gulf Logistics FZE': { risk_score:29, risk_level:'LOW', confidence:88,
+          risk_drivers:[
+            'Strait of Hormuz monitoring — low-level geopolitical tension, no current operational impact detected',
+            'Jebel Ali port expansion — minor lane reconfigurations causing 1-2 day schedule variance through Q4',
+            'Summer heat protocols July-August — minor throughput reduction, fully accounted for in SLA'
+          ],
+          summary:'Gulf Logistics FZE is a low-risk, high-performing logistics partner with excellent financial health and operational resilience. Current risk factors are minor and well-managed within existing service level agreements.',
+          recommended_action:'No immediate action required. Review Strait of Hormuz contingency routing plan at next quarterly business review and confirm Q4 capacity allocation.'
+        },
+        'Monaco Precision Parts': { risk_score:18, risk_level:'LOW', confidence:91,
+          risk_drivers:[
+            'EUR/USD exchange rate — minor 6% variance on USD-invoiced components, within hedging tolerance',
+            'Limited scale-up capacity — specialist supplier cannot exceed 200% base order volume on short notice',
+            'Monaco port routing via Nice — minor logistics coordination required, no delay impact'
+          ],
+          summary:'Monaco Precision Parts is the highest-performing supplier in the portfolio with near-perfect delivery reliability and minimal risk exposure. The only watchpoint is limited capacity scalability for surge demand.',
+          recommended_action:'Maintain current order cadence. Notify supplier 8 weeks in advance of any volume increase above 150% to ensure production slot allocation.'
+        },
+        'SwissPharm AG': { risk_score:15, risk_level:'LOW', confidence:93,
+          risk_drivers:[
+            'CHF safe-haven appreciation — 9% cost increase on non-CHF contracts, manageable within budget',
+            'Swiss Chemicals Act annual review — minor compliance exercise, no operational disruption expected',
+            '6-week lead time on custom formulations — requires forward planning, not a risk if managed proactively'
+          ],
+          summary:'SwissPharm AG represents the lowest-risk supplier in the monitored portfolio with exceptional quality standards, financial stability, and regulatory compliance. CHF appreciation is the only active cost consideration.',
+          recommended_action:'No corrective action needed. Consider locking in next 6-month custom formulation orders 8 weeks early to secure production slots given the standard 6-week lead time.'
+        },
+        'ChemSource GmbH': { risk_score:31, risk_level:'LOW', confidence:88,
+          risk_drivers:[
+            'EU REACH documentation update required — minor administrative submission due Q1, low compliance risk',
+            'Rhine River seasonal water level — marginal impact on barge transport, rail alternative available',
+            'EUR/USD currency exposure — 8% rate swing creating minor invoice variance on USD contracts'
+          ],
+          summary:'ChemSource GmbH is a low-risk supplier with strong financial health and robust regulatory standing. Minor administrative and currency items are manageable through standard procurement controls.',
+          recommended_action:'Submit EU REACH documentation renewal request and consider adding currency hedging clause to next contract renewal to lock in favorable EUR/USD rate.'
+        },
+        'Apex Fasteners': { risk_score:44, risk_level:'MEDIUM', confidence:81,
+          risk_drivers:[
+            'MXN currency volatility — 14% depreciation in past quarter creating pricing exposure on fixed contracts',
+            'Laredo border crossing delays — 1-2 day average impact, increasing during US holiday periods',
+            'Plant expansion temporary constraint — 15% capacity reduction for approximately 6 more weeks'
+          ],
+          summary:'Apex Fasteners is in a temporary capacity constraint phase due to plant expansion with manageable currency and border logistics exposure. Risk is expected to normalize once expansion completes.',
+          recommended_action:'Confirm expansion completion timeline and build 3 weeks of safety stock on high-velocity fastener SKUs to cover the remaining capacity constraint window.'
+        },
+        'Metro Metals Inc': { risk_score:23, risk_level:'LOW', confidence:92,
+          risk_drivers:[
+            'Aluminum spot price — 12% quarterly swing managed with existing hedging instruments in place',
+            'Great Lakes seasonal shipping — minor November-March window risk, rail routing available as backup',
+            'Union contract renewal in 8 months — early talks underway, no indications of labor action'
+          ],
+          summary:'Metro Metals Inc is the strongest performer in the monitored portfolio with excellent financial health, high on-time delivery, and minimal operational risk. Existing hedging instruments adequately cover commodity price exposure.',
+          recommended_action:'No immediate action required. Schedule quarterly business review to align on H1 volume forecasts and confirm union contract renewal status in 60 days.'
+        }
+      };
+
+      // Match by supplier name (partial match)
+      const key = Object.keys(profiles).find(k =>
+        this.effectiveSupplier.toLowerCase().includes(k.toLowerCase().split(' ')[0])
+      );
+      const base = key ? profiles[key] : {
+        risk_score: 55, risk_level: 'MEDIUM', confidence: 74,
+        risk_drivers: [
+          'Supply chain monitoring signals indicate moderate disruption probability in current window',
+          'Regional logistics conditions showing elevated lead time variability across key routes',
+          'Financial monitoring flags suggest cautious monitoring and contingency planning is warranted'
+        ],
+        summary: `SENTRA's scan of ${this.effectiveSupplier} identified moderate supply chain risk requiring active monitoring. Contingency planning for potential disruptions is recommended.`,
+        recommended_action: 'Pre-qualify one alternative supplier and build 2 additional weeks of safety stock for all dependent SKUs.'
+      };
+
+      return { ...base, scan_timestamp: 'just now' };
+    },
+
+    toast(msg) { this.toastMsg = msg; setTimeout(() => this.toastMsg = '', 3000); }
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SENTRA AI — Risk Timeline</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config={theme:{extend:{colors:{s900:'#0a0a0f',s800:'#12121c',s700:'#0f0f18',s600:'#2a2a3d'}}}}</script>
+  <script src="auth.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+  <style>
+    body{background:#0a0a0f}
+    .card{background:#12121c;border:1px solid #2a2a3d;border-radius:.75rem}
+    .pulse-green{animation:pg 2s infinite}@keyframes pg{0%,100%{opacity:1}50%{opacity:.4}}
+
+    /* Gantt bar */
+    .gantt-bar {
+      height: 22px;
+      border-radius: 4px;
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      cursor: pointer;
+      transition: opacity .15s, filter .15s;
+      display: flex;
+      align-items: center;
+      padding: 0 6px;
+      font-size: 9px;
+      font-weight: 700;
+      color: white;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .gantt-bar:hover { filter: brightness(1.2); opacity: 1 !important; }
+
+    /* Today line */
+    .today-line {
+      position: absolute;
+      top: 0; bottom: 0;
+      width: 2px;
+      background: rgba(99,102,241,.8);
+      pointer-events: none;
+      z-index: 10;
+    }
+    .today-label {
+      position: absolute;
+      top: -20px;
+      transform: translateX(-50%);
+      font-size: 9px;
+      color: #a5b4fc;
+      font-weight: 700;
+      background: #0a0a0f;
+      padding: 0 3px;
+    }
+
+    /* Conflict highlight */
+    .conflict-zone {
+      position: absolute;
+      top: 0; bottom: 0;
+      background: rgba(244,63,94,.06);
+      border-left: 1px dashed rgba(244,63,94,.3);
+      border-right: 1px dashed rgba(244,63,94,.3);
+      pointer-events: none;
+    }
+
+    /* Tooltip */
+    .gantt-tooltip {
+      position: fixed;
+      pointer-events: none;
+      z-index: 100;
+      background: #12121c;
+      border: 1px solid #2a2a3d;
+      border-radius: .625rem;
+      padding: .75rem;
+      width: 260px;
+      box-shadow: 0 8px 32px rgba(0,0,0,.6);
+    }
+
+    /* Filter chip */
+    .fchip { background:#0f0f18; border:1px solid #2a2a3d; border-radius:2rem; padding:.25rem .75rem; font-size:.7rem; color:#6b7280; cursor:pointer; transition:all .15s; }
+    .fchip:hover { border-color:#2a2a3d; color:#9ca3af; }
+    .fchip.active-all     { border-color:#6b7280; color:#d1d5db; background:#2a2a3d; }
+    .fchip.active-critical{ border-color:rgba(244,63,94,.6); color:#fb7185; background:rgba(244,63,94,.1); }
+    .fchip.active-high    { border-color:rgba(245,158,11,.6); color:#fbbf24; background:rgba(245,158,11,.1); }
+    .fchip.active-medium  { border-color:rgba(245,158,11,.4); color:#fbbf24; background:rgba(245,158,11,.07); }
+    .fchip.active-low     { border-color:rgba(16,185,129,.5); color:#34d399; background:rgba(16,185,129,.1); }
+
+    @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+    .fade-in{animation:fadeIn .3s ease-out}
+
+    ::-webkit-scrollbar{height:4px;width:4px}
+    ::-webkit-scrollbar-track{background:#12121c}
+    ::-webkit-scrollbar-thumb{background:#2a2a3d;border-radius:2px}
+  </style>
+</head>
+<body class="text-gray-100 min-h-screen flex">
+
+<!-- SIDEBAR -->
+<aside class="w-60 flex-shrink-0 flex flex-col min-h-screen fixed left-0 top-0 z-50" style="background:#0a0a0f;border-right:1px solid #2a2a3d">
+  <div class="p-5 border-b" style="border-color:#2a2a3d">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg flex items-center justify-center" style="background:rgba(99,102,241,.2);border:1px solid rgba(99,102,241,.4)">
+        <i data-lucide="shield" style="width:18px;height:18px;color:#6366f1"></i>
+      </div>
+      <div><div class="font-bold text-white text-base tracking-widest">SENTRA</div><div class="text-xs text-gray-500">Supply Chain AI</div></div>
+    </div>
+  </div>
+  <nav class="flex-1 p-3 space-y-1">
+    <a href="index.html"    class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors"><i data-lucide="layout-dashboard" style="width:16px;height:16px"></i> Command Center</a>
+    <a href="suppliers.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors"><i data-lucide="building-2" style="width:16px;height:16px"></i> Supplier Hub</a>
+    <a href="agent.html"    class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors"><i data-lucide="bot" style="width:16px;height:16px"></i> Agent Console</a>
+    <a href="playbook.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors"><i data-lucide="shield-alert" style="width:16px;height:16px"></i> Disruption Playbook</a>
+    <a href="chat.html"     class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors"><i data-lucide="message-circle" style="width:16px;height:16px"></i> Procurement Chat</a>
+    <a href="timeline.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-white text-sm font-medium" style="background:rgba(99,102,241,.12);border-left:3px solid #6366f1"><i data-lucide="gantt-chart" style="width:16px;height:16px;color:#6366f1"></i> Risk Timeline</a>
+  </nav>
+  <div class="p-4 border-t" style="border-color:#2a2a3d">
+    <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-green-400 pulse-green"></span><span class="text-xs text-gray-400">6 Agents Active</span></div>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<div class="ml-60 flex-1 flex flex-col min-h-screen" x-data="riskTimeline()" x-init="init()">
+
+  <!-- Header -->
+  <header class="px-8 py-4 flex items-center justify-between border-b sticky top-0 z-40 flex-shrink-0" style="background:#0a0a0f;border-color:#2a2a3d">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl flex items-center justify-center" style="background:rgba(99,102,241,.15);border:1px solid rgba(99,102,241,.35)">
+        <i data-lucide="gantt-chart" style="width:18px;height:18px;color:#6366f1"></i>
+      </div>
+      <div>
+        <h1 class="text-lg font-bold text-white">Risk Timeline</h1>
+        <p class="text-xs text-gray-500">Predicted disruption windows across all suppliers · <span x-text="visibleEvents.length"></span> risk events plotted</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-3">
+      <!-- Zoom controls -->
+      <div class="flex items-center gap-1 rounded-lg p-1" style="background:#0f0f18;border:1px solid #2a2a3d">
+        <button @click="setZoom(30)"  :class="zoom===30  ? 'text-white bg-s600' : 'text-gray-500 hover:text-gray-300'" class="px-2.5 py-1 text-xs rounded transition-colors">30d</button>
+        <button @click="setZoom(60)"  :class="zoom===60  ? 'text-white bg-s600' : 'text-gray-500 hover:text-gray-300'" class="px-2.5 py-1 text-xs rounded transition-colors">60d</button>
+        <button @click="setZoom(90)"  :class="zoom===90  ? 'text-white bg-s600' : 'text-gray-500 hover:text-gray-300'" class="px-2.5 py-1 text-xs rounded transition-colors">90d</button>
+        <button @click="setZoom(180)" :class="zoom===180 ? 'text-white bg-s600' : 'text-gray-500 hover:text-gray-300'" class="px-2.5 py-1 text-xs rounded transition-colors">180d</button>
+      </div>
+      <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white" style="background:#4f46e5" x-data x-text="(window.SENTRA_SESSION&&window.SENTRA_SESSION.initials)||'MM'"></div>
+      <button @click="sentraLogout()" x-data class="text-gray-500 hover:text-red-400 transition-colors"><i data-lucide="log-out" style="width:14px;height:14px"></i></button>
+    </div>
+  </header>
+
+  <main class="flex-1 p-6 space-y-4 overflow-y-auto overflow-x-hidden">
+
+    <!-- Summary stats row -->
+    <div class="grid grid-cols-5 gap-4">
+      <div class="card p-4">
+        <p class="text-xs text-gray-500 mb-1">Risk Events</p>
+        <p class="text-2xl font-black text-white" x-text="events.length"></p>
+        <p class="text-xs text-gray-600 mt-0.5">Next <span x-text="zoom"></span> days</p>
+      </div>
+      <div class="card p-4" style="border-color:rgba(244,63,94,.4)">
+        <p class="text-xs text-red-400 mb-1">Critical Events</p>
+        <p class="text-2xl font-black text-red-400" x-text="events.filter(e=>e.level==='critical').length"></p>
+        <p class="text-xs text-gray-600 mt-0.5">Require immediate action</p>
+      </div>
+      <div class="card p-4" style="border-color:rgba(245,158,11,.3)">
+        <p class="text-xs text-amber-400 mb-1">Conflict Zones</p>
+        <p class="text-2xl font-black text-amber-400" x-text="conflicts.length"></p>
+        <p class="text-xs text-gray-600 mt-0.5">Overlapping windows</p>
+      </div>
+      <div class="card p-4">
+        <p class="text-xs text-gray-500 mb-1">Total Exposure</p>
+        <p class="text-xl font-black text-white" x-text="'$' + (visibleEvents.reduce((a,e)=>a+e.exposure,0)/1000).toFixed(0) + 'K'"></p>
+        <p class="text-xs text-gray-600 mt-0.5">If unmitigated</p>
+      </div>
+      <div class="card p-4">
+        <p class="text-xs text-gray-500 mb-1">Earliest Impact</p>
+        <p class="text-xl font-black text-red-400" x-text="earliestImpact + ' days'"></p>
+        <p class="text-xs text-gray-600 mt-0.5">Pacific Freight Co</p>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="flex items-center gap-2 flex-wrap">
+      <span class="text-xs text-gray-600 mr-1">Filter:</span>
+      <button @click="setFilter('all')"      :class="'fchip ' + (filter==='all'?'active-all':'')"     >All Events</button>
+      <button @click="setFilter('critical')" :class="'fchip ' + (filter==='critical'?'active-critical':'')">🔴 Critical</button>
+      <button @click="setFilter('high')"     :class="'fchip ' + (filter==='high'?'active-high':'')">🟡 High</button>
+      <button @click="setFilter('medium')"   :class="'fchip ' + (filter==='medium'?'active-medium':'')">🟡 Medium</button>
+      <button @click="setFilter('low')"      :class="'fchip ' + (filter==='low'?'active-low':'')">🟢 Low</button>
+      <button @click="setFilter('conflict')" :class="'fchip ' + (filter==='conflict'?'active-critical':'')">⚡ Conflicts only</button>
+      <div class="ml-auto flex items-center gap-3 text-xs text-gray-500">
+        <span class="flex items-center gap-1"><span class="inline-block w-3 h-2 rounded-sm" style="background:#f43f5e"></span> Critical</span>
+        <span class="flex items-center gap-1"><span class="inline-block w-3 h-2 rounded-sm" style="background:#f59e0b"></span> High</span>
+        <span class="flex items-center gap-1"><span class="inline-block w-3 h-2 rounded-sm" style="background:#eab308"></span> Medium</span>
+        <span class="flex items-center gap-1"><span class="inline-block w-3 h-2 rounded-sm" style="background:#10b981"></span> Low</span>
+        <span class="flex items-center gap-1"><span class="inline-block w-8 h-0.5 border-t-2 border-dashed border-red-400"></span> Conflict zone</span>
+      </div>
+    </div>
+
+    <!-- GANTT CHART -->
+    <div class="card p-0 overflow-hidden fade-in">
+      <!-- Column header: supplier labels + timeline header -->
+      <div class="flex border-b" style="border-color:#2a2a3d">
+        <!-- Supplier name column header -->
+        <div class="flex-shrink-0 px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider" style="width:220px;border-right:1px solid #2a2a3d">Supplier</div>
+        <!-- Timeline header -->
+        <div id="ganttHead" style="overflow-x:hidden;flex:1;min-width:0">
+          <div class="flex h-10" :style="'width:' + timelineWidth + 'px;min-width:' + timelineWidth + 'px'">
+            <template x-for="(tick, ti) in timeTicks" :key="ti">
+              <div class="flex-shrink-0 border-r flex items-center px-2"
+                   :style="'width:' + dayWidth * tick.span + 'px;border-color:#2a2a3d'"
+                   :class="tick.isWeekend ? 'bg-s700/30' : ''">
+                <span class="text-xs text-gray-500 truncate" x-text="tick.label"></span>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+
+      <!-- Gantt body — scrollable horizontally -->
+      <div class="overflow-x-auto" id="ganttScroll">
+        <div class="flex" :style="'width:' + (220 + timelineWidth) + 'px;min-width:' + (220 + timelineWidth) + 'px'">
+
+          <!-- Supplier labels column -->
+          <div class="flex-shrink-0" style="width:220px;border-right:1px solid #2a2a3d">
+            <template x-for="row in ganttRows" :key="row.supplier">
+              <div class="flex items-center gap-2 px-4 border-b" style="height:52px;border-color:#0f0f18"
+                   :class="row.hasConflict ? 'bg-red-500/5' : ''">
+                <span class="text-base flex-shrink-0" x-text="row.flag"></span>
+                <div class="min-w-0">
+                  <p class="text-xs font-semibold text-white truncate" x-text="row.supplier"></p>
+                  <p class="text-xs text-gray-600 truncate" x-text="row.country + ' · ' + row.cat"></p>
+                </div>
+                <span x-show="row.hasConflict" class="ml-auto flex-shrink-0 text-xs text-red-400" title="Conflict with another supplier">⚡</span>
+              </div>
+            </template>
+          </div>
+
+          <!-- Timeline bars column -->
+          <div :style="'width:' + timelineWidth + 'px;position:relative;flex-shrink:0'">
+            <template x-for="row in ganttRows" :key="row.supplier">
+              <div class="relative border-b" style="height:52px;border-color:#0f0f18;overflow:visible">
+
+                <!-- Background grid lines -->
+                <template x-for="(tick, ti) in timeTicks" :key="ti">
+                  <div class="absolute top-0 bottom-0 border-r"
+                       :style="'left:' + tick.x + 'px;border-color:#0f0f18;opacity:.5'"></div>
+                </template>
+
+                <!-- Conflict zones -->
+                <template x-for="cz in conflicts" :key="cz.start">
+                  <div class="conflict-zone" :style="'left:' + dayToX(cz.start) + 'px;width:' + (cz.duration * dayWidth) + 'px'"></div>
+                </template>
+
+                <!-- Today line -->
+                <div class="today-line" :style="'left:' + todayX + 'px'"></div>
+
+                <!-- Risk bars -->
+                <template x-for="ev in row.events" :key="ev.id">
+                  <div class="gantt-bar"
+                       :style="barStyle(ev)"
+                       @mouseenter="showTooltip($event, ev)"
+                       @mousemove="moveTooltip($event)"
+                       @mouseleave="hideTooltip()"
+                       @click="selectEvent(ev)"
+                       x-text="ev.label">
+                  </div>
+                </template>
+              </div>
+            </template>
+
+            <!-- Today label row at bottom -->
+            <div class="relative" style="height:20px">
+              <div class="today-line" :style="'left:' + todayX + 'px'">
+                <div class="today-label">TODAY</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Conflict analysis + Selected event detail -->
+    <div class="grid grid-cols-12 gap-5">
+
+      <!-- Conflicts panel -->
+      <div class="col-span-5 card p-5">
+        <div class="flex items-center gap-2 mb-4">
+          <i data-lucide="alert-triangle" style="width:15px;height:15px;color:#fb7185"></i>
+          <h2 class="text-sm font-semibold text-gray-300">Simultaneous Risk Windows</h2>
+          <span class="ml-auto text-xs px-2 py-0.5 rounded-full" style="background:rgba(244,63,94,.15);color:#fb7185;border:1px solid rgba(244,63,94,.4)" x-text="conflicts.length + ' conflicts'"></span>
+        </div>
+        <div x-show="conflicts.length === 0" class="text-xs text-gray-600 text-center py-4">No overlapping risk windows detected</div>
+        <div class="space-y-3">
+          <template x-for="(c, ci) in conflicts" :key="ci">
+            <div class="rounded-lg p-3" style="background:#0f0f18;border:1px solid rgba(244,63,94,.25)">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-red-400">⚡ Conflict Window</span>
+                <span class="text-xs text-gray-500" x-text="'Day ' + c.start + ' – Day ' + (c.start + c.duration)"></span>
+              </div>
+              <div class="flex flex-wrap gap-1 mb-2">
+                <template x-for="s in c.suppliers" :key="s">
+                  <span class="text-xs px-2 py-0.5 rounded-full text-gray-300" style="background:#2a2a3d" x-text="s"></span>
+                </template>
+              </div>
+              <p class="text-xs text-gray-500" x-text="'Combined exposure: $' + (c.exposure/1000).toFixed(0) + 'K over ' + c.duration + ' days'"></p>
+              <p class="text-xs text-red-400 mt-1" x-text="c.warning"></p>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <!-- Selected event detail -->
+      <div class="col-span-7 card p-5">
+        <div x-show="!selectedEvent" class="flex flex-col items-center justify-center h-full text-center py-8">
+          <div class="w-12 h-12 rounded-xl flex items-center justify-center mb-3" style="background:#2a2a3d;border:1px solid #1a1a2e">
+            <i data-lucide="mouse-pointer-click" style="width:22px;height:22px;color:#4b5563"></i>
+          </div>
+          <p class="text-sm font-semibold text-gray-400">Click any bar to see event details</p>
+          <p class="text-xs text-gray-600 mt-1">Risk window, financial exposure, and recommended actions will appear here</p>
+          <div class="mt-4 flex flex-wrap gap-2 justify-center">
+            <template x-for="ev in events.filter(e=>e.level==='critical').slice(0,3)" :key="ev.id">
+              <button @click="selectEvent(ev)"
+                class="text-xs px-3 py-1.5 rounded-lg font-medium transition-colors"
+                style="background:rgba(244,63,94,.12);color:#fb7185;border:1px solid rgba(244,63,94,.3)"
+                x-text="ev.supplier + ' →'">
+              </button>
+            </template>
+          </div>
+        </div>
+        <div x-show="selectedEvent" class="fade-in">
+          <div class="flex items-start justify-between mb-4">
+            <div>
+              <p class="text-xs text-gray-500 mb-1">Selected Risk Event</p>
+              <h2 class="text-base font-bold text-white" x-text="selectedEvent?.supplier"></h2>
+              <p class="text-xs text-gray-500" x-text="selectedEvent?.country + ' · ' + selectedEvent?.cat"></p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs px-3 py-1 rounded-full font-bold"
+                    :style="selectedEvent?.level==='critical' ? 'background:rgba(244,63,94,.15);color:#fb7185;border:1px solid rgba(244,63,94,.4)' : selectedEvent?.level==='high' ? 'background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.4)' : selectedEvent?.level==='medium' ? 'background:rgba(245,158,11,.1);color:#fbbf24;border:1px solid rgba(245,158,11,.3)' : 'background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.4)'"
+                    x-text="(selectedEvent?.level||'').toUpperCase()"></span>
+              <button @click="selectedEvent=null" class="text-gray-500 hover:text-white">
+                <i data-lucide="x" style="width:16px;height:16px"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-4 gap-3 mb-4">
+            <div class="rounded-lg p-3 text-center" style="background:#0f0f18;border:1px solid #2a2a3d">
+              <p class="text-lg font-bold" :style="selectedEvent?.level==='critical'?'color:#fb7185':selectedEvent?.level==='high'?'color:#fbbf24':'color:#34d399'" x-text="'Day ' + selectedEvent?.start"></p>
+              <p class="text-xs text-gray-500">Start</p>
+            </div>
+            <div class="rounded-lg p-3 text-center" style="background:#0f0f18;border:1px solid #2a2a3d">
+              <p class="text-lg font-bold text-white" x-text="selectedEvent?.duration + 'd'"></p>
+              <p class="text-xs text-gray-500">Duration</p>
+            </div>
+            <div class="rounded-lg p-3 text-center" style="background:#0f0f18;border:1px solid #2a2a3d">
+              <p class="text-lg font-bold text-white" x-text="selectedEvent?.prob + '%'"></p>
+              <p class="text-xs text-gray-500">Probability</p>
+            </div>
+            <div class="rounded-lg p-3 text-center" style="background:rgba(244,63,94,.06);border:1px solid rgba(244,63,94,.25)">
+              <p class="text-lg font-bold text-red-400" x-text="'$' + (selectedEvent?.exposure/1000).toFixed(0) + 'K'"></p>
+              <p class="text-xs text-gray-500">Exposure</p>
+            </div>
+          </div>
+
+          <div class="rounded-lg p-4 mb-4" style="background:#0f0f18;border:1px solid #2a2a3d">
+            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Risk Description</p>
+            <p class="text-xs text-gray-300 leading-relaxed" x-text="selectedEvent?.description"></p>
+          </div>
+
+          <div class="rounded-lg p-4" style="background:rgba(99,102,241,.06);border:1px solid rgba(99,102,241,.25)">
+            <p class="text-xs font-semibold text-indigo-400 uppercase tracking-wider mb-2">⚡ Recommended Action</p>
+            <p class="text-xs text-gray-300 leading-relaxed" x-text="selectedEvent?.action"></p>
+          </div>
+
+          <div class="flex gap-2 mt-4">
+            <a href="playbook.html" class="flex-1 text-center text-xs py-2 rounded-lg font-semibold text-white" style="background:#dc2626">View Disruption Playbook →</a>
+            <a href="agent.html" class="px-4 py-2 text-xs font-medium text-indigo-400 rounded-lg border" style="border-color:rgba(99,102,241,.3);background:rgba(99,102,241,.08)">Run Scan →</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Tooltip -->
+<div x-data class="gantt-tooltip" x-show="$store.tip.show" :style="$store.tip.style" style="display:none">
+  <div class="flex items-center justify-between mb-2">
+    <span class="text-xs font-bold text-white" x-text="$store.tip.supplier"></span>
+    <span class="text-xs px-2 py-0.5 rounded-full font-bold"
+          :style="$store.tip.level==='critical' ? 'background:rgba(244,63,94,.2);color:#fb7185' : $store.tip.level==='high' ? 'background:rgba(245,158,11,.2);color:#fbbf24' : $store.tip.level==='medium' ? 'background:rgba(245,158,11,.15);color:#fbbf24' : 'background:rgba(16,185,129,.2);color:#34d399'"
+          x-text="($store.tip.level||'').toUpperCase()"></span>
+  </div>
+  <p class="text-xs text-gray-400 mb-1.5" x-text="$store.tip.type"></p>
+  <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-gray-500">
+    <span>Window:</span><span class="text-gray-300" x-text="'Day ' + $store.tip.start + ' – ' + ($store.tip.start+$store.tip.dur)"></span>
+    <span>Duration:</span><span class="text-gray-300" x-text="$store.tip.dur + ' days'"></span>
+    <span>Probability:</span><span class="text-gray-300" x-text="$store.tip.prob + '%'"></span>
+    <span>Exposure:</span><span class="text-red-400 font-semibold" x-text="'$' + ($store.tip.exposure/1000).toFixed(0) + 'K'"></span>
+  </div>
+  <p class="text-xs text-gray-600 mt-2 italic">Click to see full details</p>
+</div>
+
+<script>
+document.addEventListener('alpine:init', () => {
+  Alpine.store('tip', { show:false, supplier:'', type:'', level:'', start:0, dur:0, prob:0, exposure:0, style:'' });
+});
+
+function riskTimeline() {
+  return {
+    zoom: 90,
+    filter: 'all',
+    selectedEvent: null,
+    dayWidth: 10,       // px per day — wider bars for better visibility
+    rowHeight: 52,
+
+    /* ── ALL RISK EVENTS ──
+       start = days from today
+       duration = days the risk window lasts
+    */
+    events: [
+      // ── ACTIVE / IMMINENT (days 0–30) ──
+      { id:'e1',  supplier:'Pacific Freight Co',    flag:'🇸🇬', country:'Singapore', cat:'Logistics',     start:0,  duration:21, prob:78, exposure:340000, level:'critical', type:'Port Congestion',          label:'Port Congestion',           description:'PSA Singapore Terminal congestion — 78% probability of 14-21 day shipment delay affecting 14 SKUs. Alternate routing via Port Klang adds 3-4 days and 12% cost.',                        action:'Activate disruption playbook immediately. Pre-book Metro Logistics USA or AsiaFreight Express within 48 hours to avoid $340K exposure.' },
+      { id:'e2',  supplier:'Fujikura Corp',          flag:'🇯🇵', country:'Japan',     cat:'Electronics',   start:5,  duration:45, prob:64, exposure:210000, level:'critical', type:'Financial Stress',         label:'Financial Stress',          description:'Q3 revenue declined 18% YoY. Working capital covenant headroom tightening. Risk of delayed shipments or partial order fulfilment over the next 30-45 days.',                               action:'Request updated financial statements. Pre-qualify secondary electronics supplier in South Korea or Taiwan. Consider reducing order concentration.' },
+      { id:'e3',  supplier:'KarachiTex Mills',       flag:'🇵🇰', country:'Pakistan',  cat:'Textiles',      start:3,  duration:30, prob:62, exposure:185000, level:'critical', type:'Regional Instability',     label:'Regional Instability',      description:'Geopolitical risk elevated — export disruption probability at 62%. PKR depreciation 22% YTD compounding USD contract pricing exposure.',                                                      action:'Pre-qualify Vietnam or Sri Lanka textile supplier. Build 4-week safety stock. Add currency adjustment clause to next contract renewal.' },
+      { id:'e4',  supplier:'GlobalTex Ltd',          flag:'🇧🇩', country:'Bangladesh',cat:'Textiles',      start:10, duration:60, prob:51, exposure:125000, level:'high',     type:'Export Restriction Risk',  label:'Export Restriction',        description:'Bangladesh export restriction regulatory review — outcome expected in 60 days. OEKO-TEX certification expires in 45 days, adding compliance risk.',                                          action:'Escalate OEKO-TEX renewal to named contact. Identify alternative textile supplier and initiate qualification process within 21 days.' },
+      { id:'e5',  supplier:'PolyPak Industries',     flag:'🇨🇳', country:'China',     cat:'Packaging',     start:7,  duration:35, prob:48, exposure:95000,  level:'high',     type:'Port Congestion',          label:'Shenzhen Congestion',       description:'Shenzhen port congestion — 7-10 day average delay. US-China tariff uncertainty causing 15-22% cost variance on forward purchase orders.',                                                      action:'Add 2 weeks buffer to all Q1 packaging orders. Initiate EU REACH documentation request. Assess domestic packaging supplier as backup.' },
+      { id:'e6',  supplier:'NovaCast Foundry',       flag:'🇮🇳', country:'India',     cat:'Castings',      start:14, duration:45, prob:40, exposure:85000,  level:'high',     type:'Monsoon Infrastructure',   label:'Monsoon Season Risk',       description:'Monsoon season road transport delays expected July-September. Gujarat power grid outages averaging 4-6 hours/week are reducing production output.',                                           action:'Request monsoon contingency plan from supplier. Confirm backup power capacity. Place pre-season orders with extended lead time buffer.' },
+      { id:'e7',  supplier:'Istanbul Steel Works',   flag:'🇹🇷', country:'Türkiye',   cat:'Raw Materials', start:0,  duration:90, prob:38, exposure:72000,  level:'medium',   type:'Currency & Energy Risk',   label:'Currency Risk',             description:'TRY 35% annual depreciation creating ongoing contract repricing risk. Natural gas constraints reducing production capacity by 15%. Bosphorus transit variance 2-3 days.',                   action:'Renegotiate contract to include currency adjustment clauses. Build 3-week steel buffer ahead of winter energy constraints.' },
+      { id:'e8',  supplier:'Apex Fasteners',         flag:'🇲🇽', country:'Mexico',    cat:'Components',    start:0,  duration:42, prob:35, exposure:48000,  level:'medium',   type:'Capacity Constraint',      label:'Plant Expansion',           description:'New plant expansion causing 15% capacity reduction for approximately 6 more weeks. Laredo border crossing adding 1-2 day delays.',                                                           action:'Confirm expansion completion date. Build 3 weeks safety stock on high-velocity fastener SKUs during constraint period.' },
+      // ── FORWARD RISK (days 30-90) ──
+      { id:'e9',  supplier:'Fujikura Corp',          flag:'🇯🇵', country:'Japan',     cat:'Electronics',   start:31, duration:30, prob:55, exposure:95000,  level:'high',     type:'Tariff Escalation',        label:'Tariff Escalation',         description:'Japan-China trade tension — tariff escalation risk on electronics exports. Probability elevated to 55% as diplomatic talks stall. Potential 25% tariff increase.',                           action:'Evaluate tariff impact on unit costs. Identify alternative sourcing regions. Consider pre-purchasing inventory before tariff implementation.' },
+      { id:'e10', supplier:'ChemSource GmbH',        flag:'🇩🇪', country:'Germany',   cat:'Chemicals',     start:45, duration:20, prob:25, exposure:22000,  level:'low',      type:'Regulatory Compliance',    label:'EU REACH Update',           description:'Minor EU REACH documentation submission required by Q1. Rhine River water levels may cause seasonal barge transport delays November-March.',                                                action:'Submit REACH documentation 30 days before deadline. Pre-ship critical chemical inventory before Rhine seasonal restrictions.' },
+      { id:'e11', supplier:'Gulf Logistics FZE',     flag:'🇦🇪', country:'UAE',       cat:'Logistics',     start:60, duration:14, prob:18, exposure:18000,  level:'low',      type:'Seasonal Capacity',        label:'Summer Protocols',          description:'Jebel Ali port expansion causing minor lane reconfigurations July-August. Heat protocols reduce throughput marginally, fully within SLA variance.',                                           action:'No action required. Monitor port expansion schedule and adjust booking window by 2 days during July-August if needed.' },
+      { id:'e12', supplier:'KarachiTex Mills',       flag:'🇵🇰', country:'Pakistan',  cat:'Textiles',      start:35, duration:25, prob:45, exposure:62000,  level:'high',     type:'Port Congestion',          label:'Karachi Port Delays',       description:'Karachi port infrastructure constraints — 8-12 day average container delay. Conditions expected to worsen in Q3 due to seasonal shipping volume increase.',                                   action:'Diversify shipment routing via Port Qasim as backup. Ensure 6-week forward inventory for Pakistan-origin textiles.' },
+      { id:'e13', supplier:'Monaco Precision Parts', flag:'🇲🇨', country:'Monaco',    cat:'Components',    start:75, duration:10, prob:15, exposure:8000,   level:'low',      type:'Capacity Planning',        label:'Volume Limit Risk',         description:'Approaching seasonal order window. Supplier cannot exceed 200% base volume. Must allocate production slot for Q4 surge demand 8 weeks in advance.',                                           action:'Submit Q4 volume forecast to supplier by Day 75 to secure production slot. Consider 120-day forward order placement.' },
+      { id:'e14', supplier:'SwissPharm AG',          flag:'🇨🇭', country:'Switzerland',cat:'Chemicals',    start:85, duration:14, prob:12, exposure:5000,   level:'low',      type:'Lead Time Constraint',     label:'Custom Formulation',        description:'6-week lead time on custom chemical formulations means orders for Q4 delivery must be placed by Day 85. CHF appreciation may add 9% cost on renewal.',                                       action:'Place Q4 custom formulation order by Day 80. Lock in CHF hedging rate at next contract renewal to manage appreciation risk.' },
+      { id:'e15', supplier:'Metro Metals Inc',       flag:'🇺🇸', country:'USA',        cat:'Raw Materials', start:55, duration:20, prob:14, exposure:12000,  level:'low',      type:'Seasonal Shipping',        label:'Great Lakes Seasonal',      description:'Great Lakes shipping seasonal restriction window November-March may cause minor 2-3 day delays on rail/lake routing. Aluminum spot price volatility (12% quarterly swing) hedged with existing instruments.', action:'No immediate action required. Monitor Great Lakes season opening date and confirm backup rail routing is pre-arranged for November deliveries.' },
+    ],
+
+    init() {
+      this.$nextTick(() => {
+        lucide.createIcons();
+        // Pre-select the most critical event on load so right panel is never empty
+        const critical = this.events.find(e => e.level === 'critical');
+        if (critical) this.selectedEvent = critical;
+        // Sync header scroll with body scroll
+        const bodyScroll = document.getElementById('ganttScroll');
+        const headScroll = document.getElementById('ganttHead');
+        if (bodyScroll && headScroll) {
+          bodyScroll.addEventListener('scroll', () => {
+            headScroll.scrollLeft = bodyScroll.scrollLeft;
+          });
+        }
+      });
+    },
+
+    get visibleEvents() {
+      const f = this.filter;
+      return this.events.filter(e => {
+        if (e.start >= this.zoom) return false;
+        if (f === 'all') return true;
+        if (f === 'conflict') return this.conflicts.some(c => c.suppliers.includes(e.supplier));
+        return e.level === f;
+      });
+    },
+
+    get ganttRows() {
+      // unique suppliers in display order (by earliest event start)
+      const supplierMap = {};
+      this.visibleEvents.forEach(e => {
+        if (!supplierMap[e.supplier]) {
+          supplierMap[e.supplier] = { supplier:e.supplier, flag:e.flag, country:e.country, cat:e.cat, events:[], hasConflict:false };
+        }
+        supplierMap[e.supplier].events.push(e);
+      });
+      const conflictSuppliers = new Set(this.conflicts.flatMap(c => c.suppliers));
+      Object.values(supplierMap).forEach(r => { r.hasConflict = conflictSuppliers.has(r.supplier); });
+      return Object.values(supplierMap).sort((a,b) => {
+        const aMin = Math.min(...a.events.map(e=>e.start));
+        const bMin = Math.min(...b.events.map(e=>e.start));
+        return aMin - bMin;
+      });
+    },
+
+    get timelineWidth() { return this.zoom * this.dayWidth; },
+
+    get timeTicks() {
+      const ticks = [];
+      const step = this.zoom <= 30 ? 7 : this.zoom <= 60 ? 14 : this.zoom <= 90 ? 14 : 30;
+      for (let d = 0; d < this.zoom; d += step) {
+        ticks.push({
+          label: d === 0 ? 'Today' : 'Day ' + d,
+          span: Math.min(step, this.zoom - d),
+          x: d * this.dayWidth,
+          isWeekend: false
+        });
+      }
+      return ticks;
+    },
+
+    get todayX() { return 0; },
+
+    /* Find overlapping risk windows */
+    get conflicts() {
+      const found = [];
+      const evs = this.visibleEvents.filter(e => e.level === 'critical' || e.level === 'high');
+      for (let i = 0; i < evs.length; i++) {
+        for (let j = i+1; j < evs.length; j++) {
+          const a = evs[i], b = evs[j];
+          const overlapStart = Math.max(a.start, b.start);
+          const overlapEnd   = Math.min(a.start + a.duration, b.start + b.duration);
+          if (overlapEnd > overlapStart) {
+            const existing = found.find(c => c.suppliers.includes(a.supplier) && c.suppliers.includes(b.supplier));
+            if (!existing) {
+              found.push({
+                start: overlapStart,
+                duration: overlapEnd - overlapStart,
+                suppliers: [a.supplier, b.supplier],
+                exposure: a.exposure + b.exposure,
+                warning: 'Simultaneous disruption risk — procurement response capacity may be strained.'
+              });
+            }
+          }
+        }
+      }
+      return found;
+    },
+
+    get earliestImpact() {
+      const crits = this.events.filter(e => e.level === 'critical');
+      if (!crits.length) return '—';
+      return Math.min(...crits.map(e => e.start));
+    },
+
+    setZoom(d) {
+      this.zoom = d;
+      this.$nextTick(() => {
+        lucide.createIcons();
+        // Re-select first visible critical event after zoom change
+        if (!this.selectedEvent || !this.visibleEvents.find(e => e.id === this.selectedEvent.id)) {
+          const first = this.visibleEvents.find(e => e.level === 'critical') || this.visibleEvents[0];
+          if (first) this.selectedEvent = first;
+        }
+      });
+    },
+    setFilter(f) {
+      this.filter = f;
+      this.$nextTick(() => {
+        lucide.createIcons();
+        // Re-select first visible event after filter change
+        if (!this.selectedEvent || !this.visibleEvents.find(e => e.id === this.selectedEvent.id)) {
+          const first = this.visibleEvents[0];
+          if (first) this.selectedEvent = first;
+        }
+      });
+    },
+
+    dayToX(day) { return day * this.dayWidth; },
+
+    barStyle(ev) {
+      const colors = { critical:'#f43f5e', high:'#f59e0b', medium:'#eab308', low:'#10b981' };
+      const opacities = { critical:.88, high:.78, medium:.68, low:.60 };
+      const left  = Math.max(0, ev.start * this.dayWidth);
+      const width = Math.max(24, Math.min(ev.duration * this.dayWidth, this.timelineWidth - left));
+      const color = colors[ev.level] || '#6b7280';
+      const opacity = opacities[ev.level] || .6;
+      return `left:${left}px;width:${width}px;min-width:24px;background:${color};opacity:${opacity};`;
+    },
+
+    showTooltip(e, ev) {
+      Alpine.store('tip', {
+        show:true, supplier:ev.supplier, type:ev.type, level:ev.level,
+        start:ev.start, dur:ev.duration, prob:ev.prob, exposure:ev.exposure,
+        style:''
+      });
+      this.moveTooltip(e);
+    },
+
+    moveTooltip(e) {
+      const x = Math.min(e.clientX + 16, window.innerWidth - 280);
+      const y = Math.min(e.clientY - 60, window.innerHeight - 180);
+      Alpine.store('tip', { ...Alpine.store('tip'), style:`left:${x}px;top:${y}px` });
+    },
+
+    hideTooltip() { Alpine.store('tip').show = false; },
+
+    selectEvent(ev) {
+      this.selectedEvent = ev;
+      this.$nextTick(() => lucide.createIcons());
+    }
+  }
+}
+</script>
+</body>
+</html>

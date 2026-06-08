@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SENTRA AI — Disruption Playbook</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config={theme:{extend:{colors:{s900:'#0a0a0f',s800:'#12121c',s700:'#0f0f18',s600:'#2a2a3d'}}}}</script>
+  <script src="auth.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+  <style>
+    body{background:#0a0a0f}
+    .card{background:#12121c;border:1px solid #2a2a3d;border-radius:.75rem}
+    .pulse-green{animation:pg 2s infinite}@keyframes pg{0%,100%{opacity:1}50%{opacity:.4}}
+    .pulse-red{animation:pr 1.8s infinite}@keyframes pr{0%,100%{box-shadow:0 0 0 0 rgba(244,63,94,.35)}50%{box-shadow:0 0 0 8px rgba(244,63,94,0)}}
+    .selected-alt{border-color:#6366f1!important;background:rgba(99,102,241,.07)!important}
+    .step-anim{animation:sa .4s ease-out}@keyframes sa{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
+    .success-anim{animation:succ .5s ease-out}@keyframes succ{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}
+    .fade-in{animation:fi .4s ease-out}@keyframes fi{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+    ::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:#12121c}::-webkit-scrollbar-thumb{background:#2a2a3d;border-radius:2px}
+
+    /* Timeline */
+    .tl-line{position:absolute;left:11px;top:24px;bottom:0;width:2px;background:linear-gradient(to bottom,#f43f5e,#f59e0b,#6366f1,#10b981);}
+    .tl-dot{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;position:relative;z-index:1;}
+
+    /* Alt card hover */
+    .alt-card{transition:border-color .15s,background .15s,transform .15s;}
+    .alt-card:hover:not(.selected-alt){border-color:#2a2a3d;transform:translateY(-2px);}
+
+    /* Score bar */
+    .score-bar{height:6px;border-radius:3px;background:#2a2a3d;overflow:hidden;}
+    .score-fill{height:100%;border-radius:3px;transition:width .8s ease-out;}
+
+    /* Savings counter */
+    @keyframes countUp{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+    .count-anim{animation:countUp .4s ease-out;}
+  </style>
+</head>
+<body class="text-gray-100 min-h-screen flex">
+
+<!-- SIDEBAR -->
+<aside class="w-60 flex-shrink-0 flex flex-col min-h-screen fixed left-0 top-0 z-50" style="background:#0a0a0f;border-right:1px solid #2a2a3d">
+  <div class="p-5 border-b" style="border-color:#2a2a3d">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg flex items-center justify-center" style="background:rgba(99,102,241,.2);border:1px solid rgba(99,102,241,.4)">
+        <i data-lucide="shield" style="width:18px;height:18px;color:#6366f1"></i>
+      </div>
+      <div><div class="font-bold text-white text-base tracking-widest">SENTRA</div><div class="text-xs text-gray-500">Supply Chain AI</div></div>
+    </div>
+  </div>
+  <nav class="flex-1 p-3 space-y-1">
+    <a href="index.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors">
+      <i data-lucide="layout-dashboard" style="width:16px;height:16px"></i> Command Center</a>
+    <a href="suppliers.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors">
+      <i data-lucide="building-2" style="width:16px;height:16px"></i> Supplier Hub</a>
+    <a href="agent.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors">
+      <i data-lucide="bot" style="width:16px;height:16px"></i> Agent Console</a>
+    <a href="playbook.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-white text-sm font-medium" style="background:rgba(99,102,241,.12);border-left:3px solid #6366f1">
+      <i data-lucide="shield-alert" style="width:16px;height:16px;color:#6366f1"></i> Disruption Playbook</a>
+    <a href="chat.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors">
+      <i data-lucide="message-circle" style="width:16px;height:16px"></i> Procurement Chat</a>
+    <a href="timeline.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors">
+      <i data-lucide="gantt-chart" style="width:16px;height:16px"></i> Risk Timeline</a>
+  </nav>
+  <div class="p-4 border-t" style="border-color:#2a2a3d">
+    <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-green-400 pulse-green"></span><span class="text-xs text-gray-400">6 Agents Active</span></div>
+    <div class="text-xs text-gray-600">v1.0.0 · Demo Mode</div>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<div class="ml-60 flex-1 flex flex-col" x-data="playbook()" x-init="init()">
+
+  <!-- Header -->
+  <header class="px-8 py-4 flex items-center justify-between border-b sticky top-0 z-40" style="background:#0a0a0f;border-color:#2a2a3d">
+    <div>
+      <h1 class="text-xl font-bold text-white">Disruption Playbook</h1>
+      <p class="text-xs text-gray-500">Auto-generated by Risk Mitigation Agent · AI-powered response planning</p>
+    </div>
+    <div class="flex items-center gap-3">
+      <span class="text-xs px-3 py-1.5 rounded-full pulse-red" style="background:rgba(244,63,94,.12);border:1px solid rgba(244,63,94,.3);color:#fb7185">🔴 1 Active Disruption</span>
+      <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white" style="background:#4f46e5" x-data x-text="(window.SENTRA_SESSION && window.SENTRA_SESSION.initials) || 'MM'"></div>
+      <button @click="sentraLogout()" x-data class="text-xs text-gray-500 hover:text-red-400 transition-colors">
+        <i data-lucide="log-out" style="width:13px;height:13px"></i>
+      </button>
+    </div>
+  </header>
+
+  <main class="flex-1 p-8 space-y-6">
+
+    <!-- ══ ACTIVE DISRUPTION ALERT ══ -->
+    <div class="rounded-xl p-6 pulse-red"
+         :style="activated ? 'background:rgba(245,158,11,.06);border:1px solid rgba(245,158,11,.4)' : 'background:rgba(244,63,94,.06);border:1px solid rgba(244,63,94,.5)'">
+      <div class="flex items-center justify-between mb-5">
+        <div class="flex items-center gap-3">
+          <i data-lucide="alert-triangle" style="width:22px;height:22px" :style="activated ? 'color:#fbbf24' : 'color:#fb7185'"></i>
+          <span class="font-bold text-base" :class="activated ? 'text-amber-400' : 'text-red-400'">
+            <span x-show="!activated">🚨 ACTIVE DISRUPTION DETECTED</span>
+            <span x-show="activated">⚠ DISRUPTION BEING MITIGATED</span>
+          </span>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="text-xs px-3 py-1 rounded-full font-bold"
+            :style="activated ? 'background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.4)' : 'background:rgba(244,63,94,.15);color:#fb7185;border:1px solid rgba(244,63,94,.4)'"
+            x-text="activated ? 'BEING MITIGATED' : 'UNMITIGATED'"></span>
+          <span class="text-xs px-2 py-1 rounded-full" style="background:rgba(99,102,241,.12);color:#a5b4fc;border:1px solid rgba(99,102,241,.3)">
+            Playbook ID: PB-2024-047
+          </span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-5 gap-6 mb-5">
+        <div>
+          <p class="text-xs text-gray-500 mb-1">Supplier</p>
+          <p class="font-bold text-white">Pacific Freight Co 🇸🇬</p>
+          <p class="text-xs text-gray-500">Logistics Provider</p>
+        </div>
+        <div>
+          <p class="text-xs text-gray-500 mb-1">Risk Type</p>
+          <p class="font-semibold text-white">Port Congestion</p>
+          <span class="text-xs px-2 py-0.5 rounded-full" style="background:rgba(99,102,241,.15);color:#a5b4fc">Logistics</span>
+        </div>
+        <div>
+          <p class="text-xs text-gray-500 mb-1">Disruption Probability</p>
+          <p class="text-3xl font-black text-red-400">78%</p>
+          <div class="score-bar mt-1"><div class="score-fill bg-red-500" style="width:78%"></div></div>
+        </div>
+        <div>
+          <p class="text-xs text-gray-500 mb-1">Time to Impact</p>
+          <p class="text-2xl font-bold text-white">14–21</p>
+          <p class="text-xs text-gray-500">days estimated</p>
+        </div>
+        <div>
+          <p class="text-xs text-gray-500 mb-1">Financial Exposure</p>
+          <p class="text-2xl font-bold text-red-400">$340K</p>
+          <p class="text-xs text-gray-500">if unmitigated</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-6 pt-4 border-t" style="border-color:rgba(244,63,94,.2)">
+        <div class="flex items-center gap-2 text-xs text-gray-500">
+          <i data-lucide="package" style="width:13px;height:13px"></i>
+          Affected: <span class="text-gray-300 font-medium ml-1">SKU-441, SKU-882, SKU-1203</span>
+          <span class="text-gray-500 ml-1">(14 total SKUs)</span>
+        </div>
+        <div class="flex items-center gap-2 text-xs text-gray-500">
+          <i data-lucide="layers" style="width:13px;height:13px"></i>
+          Product lines at risk: <span class="text-gray-300 ml-1">Electronics Assembly, Fiber Infrastructure</span>
+        </div>
+        <div class="flex items-center gap-2 text-xs text-gray-600 ml-auto">
+          <i data-lucide="clock" style="width:12px;height:12px"></i>
+          Flagged by Sentinel Agent · 4 hours ago
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ DISRUPTION TIMELINE ══ -->
+    <div class="card p-6">
+      <div class="flex items-center justify-between mb-5">
+        <div>
+          <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-wider">Disruption Timeline</h2>
+          <p class="text-xs text-gray-600 mt-0.5">Critical milestones from detection to resolution</p>
+        </div>
+        <span class="text-xs px-2 py-1 rounded-full" style="background:rgba(244,63,94,.12);color:#fb7185;border:1px solid rgba(244,63,94,.3)">
+          Day 0 — Active now
+        </span>
+      </div>
+      <div class="relative pl-8">
+        <div class="tl-line"></div>
+        <div class="space-y-5">
+
+          <!-- Day 0 -->
+          <div class="flex items-start gap-4 fade-in">
+            <div class="tl-dot" style="background:rgba(244,63,94,.2);border:2px solid #f43f5e">
+              <span style="font-size:9px;color:#fb7185;font-weight:800">D0</span>
+            </div>
+            <div class="flex-1 pb-1">
+              <div class="flex items-center justify-between mb-1">
+                <p class="text-xs font-bold text-white">Risk Detected — Sentinel Agent Flagged</p>
+                <span class="text-xs text-red-400 font-semibold">TODAY</span>
+              </div>
+              <p class="text-xs text-gray-500">PSA Singapore Terminal congestion confirmed at 78% disruption probability. Playbook auto-generated. Procurement team alerted.</p>
+              <div class="flex gap-2 mt-1.5">
+                <span class="text-xs px-2 py-0.5 rounded" style="background:rgba(244,63,94,.12);color:#fb7185">🔴 Critical</span>
+                <span class="text-xs text-gray-600">Action required within 48hrs</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Day 2 -->
+          <div class="flex items-start gap-4 fade-in">
+            <div class="tl-dot" style="background:rgba(245,158,11,.2);border:2px solid #f59e0b">
+              <span style="font-size:9px;color:#fbbf24;font-weight:800">D2</span>
+            </div>
+            <div class="flex-1 pb-1">
+              <div class="flex items-center justify-between mb-1">
+                <p class="text-xs font-bold text-white">Alternative Supplier Selection Deadline</p>
+                <span class="text-xs text-amber-400 font-semibold">IN 2 DAYS</span>
+              </div>
+              <p class="text-xs text-gray-500">Must confirm alternative logistics provider to guarantee booking within available vessel capacity windows. Delay beyond this point increases cost premium by ~18%.</p>
+              <div class="flex gap-2 mt-1.5">
+                <span class="text-xs px-2 py-0.5 rounded" style="background:rgba(245,158,11,.12);color:#fbbf24">⚠ Decision required</span>
+                <span class="text-xs text-gray-600" x-text="'Routing to: ' + altNames[selectedAlt]"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Day 7 -->
+          <div class="flex items-start gap-4 fade-in">
+            <div class="tl-dot" style="background:rgba(245,158,11,.15);border:2px solid #f59e0b">
+              <span style="font-size:9px;color:#fbbf24;font-weight:800">D7</span>
+            </div>
+            <div class="flex-1 pb-1">
+              <div class="flex items-center justify-between mb-1">
+                <p class="text-xs font-bold text-white">SKU-441 Emergency Reorder Deadline</p>
+                <span class="text-xs text-amber-400 font-semibold">IN 7 DAYS</span>
+              </div>
+              <p class="text-xs text-gray-500">Industrial Connectors (SKU-441) will reach critical buffer threshold. 4,200-unit reorder must be placed and confirmed to avoid production line stoppage.</p>
+              <div class="flex gap-2 mt-1.5">
+                <span class="text-xs px-2 py-0.5 rounded" style="background:rgba(245,158,11,.12);color:#fbbf24">Reorder Agent ready</span>
+                <span class="text-xs text-gray-600">Est. value: $34,200</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Day 11 -->
+          <div class="flex items-start gap-4 fade-in">
+            <div class="tl-dot" style="background:rgba(244,63,94,.15);border:2px solid #f43f5e">
+              <span style="font-size:8px;color:#fb7185;font-weight:800">D11</span>
+            </div>
+            <div class="flex-1 pb-1">
+              <div class="flex items-center justify-between mb-1">
+                <p class="text-xs font-bold text-white">SKU-882 CRITICAL — Stock Runout Risk</p>
+                <span class="text-xs text-red-400 font-bold">IN 11 DAYS</span>
+              </div>
+              <p class="text-xs text-gray-500">Circuit Assemblies (SKU-882) reach zero stock. Production halt imminent without immediate emergency reorder of 8,100 units placed today.</p>
+              <div class="flex gap-2 mt-1.5">
+                <span class="text-xs px-2 py-0.5 rounded" style="background:rgba(244,63,94,.12);color:#fb7185">🔴 URGENT — Act now</span>
+                <span class="text-xs text-gray-600">Est. value: $65,610</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Day 14-21 -->
+          <div class="flex items-start gap-4 fade-in">
+            <div class="tl-dot" style="background:rgba(99,102,241,.15);border:2px solid #6366f1">
+              <span style="font-size:8px;color:#a5b4fc;font-weight:800">D14</span>
+            </div>
+            <div class="flex-1 pb-1">
+              <div class="flex items-center justify-between mb-1">
+                <p class="text-xs font-bold text-white">Expected Disruption Impact Window</p>
+                <span class="text-xs text-indigo-400 font-semibold">D14 — D21</span>
+              </div>
+              <p class="text-xs text-gray-500">Port congestion peak impact. Without mitigation, shipments delayed 14–21 days causing $340K exposure. With playbook activated, alternative routing absorbs impact.</p>
+              <div class="flex gap-2 mt-1.5">
+                <span class="text-xs px-2 py-0.5 rounded" style="background:rgba(99,102,241,.12);color:#a5b4fc">Mitigated if activated ✓</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Day 18 — Resolution -->
+          <div class="flex items-start gap-4 fade-in">
+            <div class="tl-dot" style="background:rgba(16,185,129,.2);border:2px solid #10b981">
+              <span style="font-size:8px;color:#34d399;font-weight:800">D18</span>
+            </div>
+            <div class="flex-1">
+              <div class="flex items-center justify-between mb-1">
+                <p class="text-xs font-bold text-white">Estimated Resolution & Return to Normal</p>
+                <span class="text-xs text-green-400 font-semibold">EST. D18</span>
+              </div>
+              <p class="text-xs text-gray-500">Alternative supplier fully onboarded, inventory buffers restored, PSA congestion expected to clear. Supply chain returns to baseline risk levels.</p>
+              <div class="flex gap-2 mt-1.5">
+                <span class="text-xs px-2 py-0.5 rounded" style="background:rgba(16,185,129,.12);color:#34d399">$340K exposure avoided</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ ALTERNATIVE SUPPLIERS + COST COMPARISON ══ -->
+    <div class="grid grid-cols-12 gap-6">
+
+      <!-- Supplier Cards — left 8 cols -->
+      <div class="col-span-8">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-wider">Alternative Supplier Recommendations</h2>
+          <span class="text-xs text-gray-600">Ranked by Risk Mitigation Agent</span>
+        </div>
+        <div class="grid grid-cols-3 gap-4">
+
+          <!-- Alt 0 — Metro Logistics USA -->
+          <div @click="selectAlt(0)" class="card alt-card p-5 cursor-pointer" :class="selectedAlt===0 ? 'selected-alt' : ''">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-bold px-2 py-0.5 rounded-full" style="background:#2a2a3d;color:#9ca3af">#1</span>
+              <span class="text-xs px-2 py-0.5 rounded-full font-bold" style="background:rgba(99,102,241,.15);color:#a5b4fc;border:1px solid rgba(99,102,241,.3)">⭐ AI RECOMMENDED</span>
+            </div>
+            <p class="font-bold text-white mb-0.5">Metro Logistics USA</p>
+            <p class="text-xs text-gray-500 mb-3">🇺🇸 United States · Domestic</p>
+
+            <!-- Score visual -->
+            <div class="mb-3">
+              <div class="flex justify-between text-xs mb-1"><span class="text-gray-500">Risk Score</span><span class="text-green-400 font-bold">23 / 100</span></div>
+              <div class="score-bar"><div class="score-fill bg-green-500" style="width:23%"></div></div>
+            </div>
+
+            <div class="space-y-1.5 text-xs mb-3">
+              <div class="flex justify-between"><span class="text-gray-500">Lead Time Delta</span><span class="text-gray-300">+2 days</span></div>
+              <div class="flex justify-between"><span class="text-gray-500">Cost Premium</span><span class="text-amber-400 font-medium">+8%  (+$27,200)</span></div>
+              <div class="flex justify-between"><span class="text-gray-500">Capacity</span><span class="text-green-400">✅ Confirmed</span></div>
+              <div class="flex justify-between"><span class="text-gray-500">Exposure Saved</span><span class="text-green-400 font-bold">$312,800</span></div>
+            </div>
+            <p class="text-xs text-gray-600 leading-relaxed mb-3">Lowest risk option. Eliminates trans-Pacific exposure entirely. Domestic route unaffected by port congestion.</p>
+            <div class="pt-3 border-t" style="border-color:#2a2a3d">
+              <div x-show="selectedAlt!==0" class="text-xs text-center py-1.5 rounded text-gray-400 border" style="border-color:#2a2a3d">Click to Select</div>
+              <div x-show="selectedAlt===0" class="text-xs text-center py-1.5 rounded font-bold text-indigo-400" style="background:rgba(99,102,241,.15)">✓ Selected for Playbook</div>
+            </div>
+          </div>
+
+          <!-- Alt 1 — AsiaFreight Express -->
+          <div @click="selectAlt(1)" class="card alt-card p-5 cursor-pointer" :class="selectedAlt===1 ? 'selected-alt' : ''">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-bold px-2 py-0.5 rounded-full" style="background:#2a2a3d;color:#9ca3af">#2</span>
+              <span class="text-xs px-2 py-0.5 rounded-full" style="background:#2a2a3d;color:#6b7280">2nd Choice</span>
+            </div>
+            <p class="font-bold text-white mb-0.5">AsiaFreight Express</p>
+            <p class="text-xs text-gray-500 mb-3">🇭🇰 Hong Kong · Regional</p>
+
+            <div class="mb-3">
+              <div class="flex justify-between text-xs mb-1"><span class="text-gray-500">Risk Score</span><span class="text-amber-400 font-bold">41 / 100</span></div>
+              <div class="score-bar"><div class="score-fill bg-amber-500" style="width:41%"></div></div>
+            </div>
+
+            <div class="space-y-1.5 text-xs mb-3">
+              <div class="flex justify-between"><span class="text-gray-500">Lead Time Delta</span><span class="text-gray-300">Same</span></div>
+              <div class="flex justify-between"><span class="text-gray-500">Cost Premium</span><span class="text-green-400 font-medium">+3%  (+$10,200)</span></div>
+              <div class="flex justify-between"><span class="text-gray-500">Capacity</span><span class="text-amber-400">⏳ Pending</span></div>
+              <div class="flex justify-between"><span class="text-gray-500">Exposure Saved</span><span class="text-green-400 font-bold">$329,800</span></div>
+            </div>
+            <p class="text-xs text-gray-600 leading-relaxed mb-3">Lowest cost premium but capacity unconfirmed. Regional exposure remains — partial risk from South China Sea routing.</p>
+            <div class="pt-3 border-t" style="border-color:#2a2a3d">
+              <div x-show="selectedAlt!==1" class="text-xs text-center py-1.5 rounded text-gray-400 border" style="border-color:#2a2a3d">Click to Select</div>
+              <div x-show="selectedAlt===1" class="text-xs text-center py-1.5 rounded font-bold text-indigo-400" style="background:rgba(99,102,241,.15)">✓ Selected for Playbook</div>
+            </div>
+          </div>
+
+          <!-- Alt 2 — Transpacific Cargo -->
+          <div @click="selectAlt(2)" class="card alt-card p-5 cursor-pointer" :class="selectedAlt===2 ? 'selected-alt' : ''">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-bold px-2 py-0.5 rounded-full" style="background:#2a2a3d;color:#9ca3af">#3</span>
+              <span class="text-xs px-2 py-0.5 rounded-full" style="background:#2a2a3d;color:#6b7280">Backup</span>
+            </div>
+            <p class="font-bold text-white mb-0.5">Transpacific Cargo</p>
+            <p class="text-xs text-gray-500 mb-3">🇦🇺 Australia · International</p>
+
+            <div class="mb-3">
+              <div class="flex justify-between text-xs mb-1"><span class="text-gray-500">Risk Score</span><span class="text-amber-400 font-bold">38 / 100</span></div>
+              <div class="score-bar"><div class="score-fill bg-amber-500" style="width:38%"></div></div>
+            </div>
+
+            <div class="space-y-1.5 text-xs mb-3">
+              <div class="flex justify-between"><span class="text-gray-500">Lead Time Delta</span><span class="text-gray-300">+5 days</span></div>
+              <div class="flex justify-between"><span class="text-gray-500">Cost Premium</span><span class="text-red-400 font-medium">+12%  (+$40,800)</span></div>
+              <div class="flex justify-between"><span class="text-gray-500">Capacity</span><span class="text-green-400">✅ Confirmed</span></div>
+              <div class="flex justify-between"><span class="text-gray-500">Exposure Saved</span><span class="text-green-400 font-bold">$299,200</span></div>
+            </div>
+            <p class="text-xs text-gray-600 leading-relaxed mb-3">Confirmed capacity but highest cost and longest lead time increase. Use only if top two options are unavailable.</p>
+            <div class="pt-3 border-t" style="border-color:#2a2a3d">
+              <div x-show="selectedAlt!==2" class="text-xs text-center py-1.5 rounded text-gray-400 border" style="border-color:#2a2a3d">Click to Select</div>
+              <div x-show="selectedAlt===2" class="text-xs text-center py-1.5 rounded font-bold text-indigo-400" style="background:rgba(99,102,241,.15)">✓ Selected for Playbook</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cost Comparison Chart — right 4 cols -->
+      <div class="col-span-4">
+        <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">Cost vs. Risk Comparison</h2>
+        <div class="card p-5 space-y-4">
+          <!-- Currently selected summary -->
+          <div class="rounded-lg p-3 text-xs" style="background:#0f0f18;border:1px solid #2a2a3d">
+            <p class="text-gray-500 mb-1">Selected option</p>
+            <p class="font-bold text-white text-sm" x-text="altNames[selectedAlt]"></p>
+            <div class="flex items-center gap-3 mt-2">
+              <span class="text-green-400 font-bold text-base" x-text="'$' + netSavings[selectedAlt].toLocaleString() + ' saved'"></span>
+              <span class="text-gray-500 text-xs" x-text="'vs $340K unmitigated'"></span>
+            </div>
+          </div>
+
+          <!-- Bar chart -->
+          <div>
+            <p class="text-xs text-gray-500 uppercase tracking-wider mb-2">Net Savings by Option</p>
+            <canvas id="costChart" height="140"></canvas>
+          </div>
+
+          <!-- Risk vs cost scatter description -->
+          <div class="space-y-2">
+            <p class="text-xs text-gray-500 uppercase tracking-wider">Trade-off Summary</p>
+            <template x-for="(alt, ai) in altDetails" :key="ai">
+              <div class="flex items-center gap-2 text-xs p-2 rounded"
+                   :style="selectedAlt===ai ? 'background:rgba(99,102,241,.1);border:1px solid rgba(99,102,241,.3)' : 'background:#0f0f18;border:1px solid #2a2a3d'">
+                <span class="w-5 h-5 rounded-full flex items-center justify-center font-bold flex-shrink-0 text-white"
+                      :style="'background:' + (ai===0?'#16a34a':ai===1?'#d97706':'#dc2626')"
+                      x-text="ai+1"></span>
+                <div class="flex-1 min-w-0">
+                  <span class="text-gray-300 font-medium truncate block" x-text="alt.short"></span>
+                  <span class="text-gray-600" x-text="alt.tradeoff"></span>
+                </div>
+                <span x-show="selectedAlt===ai" class="text-indigo-400 flex-shrink-0">●</span>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ INVENTORY BUFFER TABLE ══ -->
+    <div class="card p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-wider">Inventory Buffer Recommendations</h2>
+        <span class="text-xs text-gray-600">Total reorder value: <span class="text-gray-300 font-medium">Est. $127,400</span></span>
+      </div>
+      <table class="w-full text-xs">
+        <thead>
+          <tr class="text-gray-500 border-b uppercase tracking-wider" style="border-color:#2a2a3d">
+            <th class="text-left pb-2.5 font-semibold">SKU</th>
+            <th class="text-left pb-2.5 font-semibold">Description</th>
+            <th class="text-left pb-2.5 font-semibold">Current Stock</th>
+            <th class="text-left pb-2.5 font-semibold">Days Left</th>
+            <th class="text-left pb-2.5 font-semibold">Target Buffer</th>
+            <th class="text-left pb-2.5 font-semibold">Reorder Qty</th>
+            <th class="text-left pb-2.5 font-semibold">Action By</th>
+            <th class="text-left pb-2.5 font-semibold">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="border-b" style="border-color:#0f0f18;background:rgba(244,63,94,.04)">
+            <td class="py-3 font-mono text-gray-400">SKU-882</td>
+            <td class="py-3 text-gray-300 font-medium">Circuit Assemblies</td>
+            <td class="py-3 text-gray-400">11 days</td>
+            <td class="py-3">
+              <div class="score-bar w-16"><div class="score-fill bg-red-500" style="width:18%"></div></div>
+              <span class="text-red-400 font-bold">11</span>
+            </td>
+            <td class="py-3 text-gray-300">+14 days</td>
+            <td class="py-3 text-gray-300">8,100 units</td>
+            <td class="py-3 text-red-400 font-bold">IMMEDIATE</td>
+            <td class="py-3"><span class="px-2 py-0.5 rounded-full font-bold" style="background:rgba(244,63,94,.15);color:#fb7185;border:1px solid rgba(244,63,94,.3)">🔴 URGENT</span></td>
+          </tr>
+          <tr class="border-b" style="border-color:#0f0f18">
+            <td class="py-3 font-mono text-gray-400">SKU-441</td>
+            <td class="py-3 text-gray-300">Industrial Connectors</td>
+            <td class="py-3 text-gray-400">18 days</td>
+            <td class="py-3">
+              <div class="score-bar w-16"><div class="score-fill bg-amber-500" style="width:30%"></div></div>
+              <span class="text-amber-400 font-medium">18</span>
+            </td>
+            <td class="py-3 text-gray-300">+21 days</td>
+            <td class="py-3 text-gray-300">4,200 units</td>
+            <td class="py-3 text-amber-400">In 7 days</td>
+            <td class="py-3"><span class="px-2 py-0.5 rounded-full font-bold" style="background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.3)">⚠ ACTION</span></td>
+          </tr>
+          <tr>
+            <td class="py-3 font-mono text-gray-400">SKU-1203</td>
+            <td class="py-3 text-gray-300">Fiber Cable Sets</td>
+            <td class="py-3 text-gray-400">34 days</td>
+            <td class="py-3">
+              <div class="score-bar w-16"><div class="score-fill bg-green-500" style="width:57%"></div></div>
+              <span class="text-green-400 font-medium">34</span>
+            </td>
+            <td class="py-3 text-gray-300">+21 days</td>
+            <td class="py-3 text-gray-500">—</td>
+            <td class="py-3 text-gray-600">No action</td>
+            <td class="py-3"><span class="px-2 py-0.5 rounded-full font-bold" style="background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.3)">✅ OK</span></td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="text-xs text-gray-600 mt-3">Reorder Agent can execute all pending orders automatically on playbook activation. Estimated lead time to receipt: 8–12 business days.</p>
+    </div>
+
+    <!-- ══ PLAYBOOK ACTIVATION ══ -->
+    <div class="card p-6">
+      <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4">Playbook Activation</h2>
+
+      <!-- Pre-activation -->
+      <div x-show="!activating && !activated">
+        <!-- What SENTRA will do -->
+        <div class="grid grid-cols-2 gap-4 mb-5">
+          <div class="rounded-xl p-4" style="background:#0f0f18;border:1px solid #2a2a3d">
+            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">On Activation, SENTRA Will:</p>
+            <div class="space-y-2.5 text-xs text-gray-400">
+              <div class="flex items-start gap-2">
+                <span class="text-indigo-400 mt-0.5 flex-shrink-0">→</span>
+                <span>Route logistics PO to <span class="text-white font-semibold" x-text="altNames[selectedAlt]"></span></span>
+              </div>
+              <div class="flex items-start gap-2">
+                <span class="text-indigo-400 mt-0.5 flex-shrink-0">→</span>
+                <span>Trigger Reorder Agent: SKU-882 (8,100 units, $65,610) and SKU-441 (4,200 units, $34,200)</span>
+              </div>
+              <div class="flex items-start gap-2">
+                <span class="text-indigo-400 mt-0.5 flex-shrink-0">→</span>
+                <span>Send disruption alert to procurement team, operations, and affected customers</span>
+              </div>
+              <div class="flex items-start gap-2">
+                <span class="text-indigo-400 mt-0.5 flex-shrink-0">→</span>
+                <span>Log full playbook execution to audit trail with AI reasoning trace</span>
+              </div>
+              <div class="flex items-start gap-2">
+                <span class="text-indigo-400 mt-0.5 flex-shrink-0">→</span>
+                <span>Set Sentinel Agent to continuous monitoring mode for this disruption</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Expected outcome -->
+          <div class="rounded-xl p-4" style="background:rgba(16,185,129,.06);border:1px solid rgba(16,185,129,.25)">
+            <p class="text-xs font-semibold text-green-400 uppercase tracking-wider mb-3">Expected Outcome</p>
+            <div class="space-y-3">
+              <div>
+                <p class="text-xs text-gray-500 mb-0.5">Financial exposure avoided</p>
+                <p class="text-xl font-black text-green-400" x-text="'$' + netSavings[selectedAlt].toLocaleString()"></p>
+              </div>
+              <div>
+                <p class="text-xs text-gray-500 mb-0.5">Cost of mitigation</p>
+                <p class="text-sm font-bold text-amber-400" x-text="'$' + altCosts[selectedAlt].toLocaleString() + ' premium'"></p>
+              </div>
+              <div>
+                <p class="text-xs text-gray-500 mb-0.5">Estimated resolution</p>
+                <p class="text-sm font-bold text-white">18 days · Next update in 24 hrs</p>
+              </div>
+              <div class="pt-2 border-t" style="border-color:rgba(16,185,129,.2)">
+                <p class="text-xs text-gray-500 mb-0.5">ROI of activation</p>
+                <p class="text-sm font-bold text-green-400" x-text="roi[selectedAlt] + 'x return on mitigation cost'"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button @click="activate()"
+          class="w-full py-4 rounded-xl font-bold text-base text-white transition-all hover:opacity-92 flex items-center justify-center gap-3"
+          style="background:linear-gradient(135deg,#16a34a,#15803d);box-shadow:0 4px 24px rgba(16,185,129,.2)">
+          <i data-lucide="zap" style="width:18px;height:18px"></i>
+          Activate Full Playbook — Execute Autonomously
+        </button>
+      </div>
+
+      <!-- Activating sequence -->
+      <div x-show="activating" class="space-y-4">
+        <p class="text-xs text-gray-500 mb-2">SENTRA agents executing playbook…</p>
+        <template x-for="(step, si) in activationSteps" :key="si">
+          <div class="flex items-center gap-3 text-sm step-anim">
+            <div class="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
+              :style="doneSteps.includes(si) ? 'background:rgba(16,185,129,.2);border:2px solid rgba(16,185,129,.5)' : si===currentActivationStep ? 'background:rgba(99,102,241,.15);border:2px solid rgba(99,102,241,.4)' : 'background:#2a2a3d;border:2px solid #1a1a2e'">
+              <span x-show="doneSteps.includes(si)" style="color:#34d399;font-size:14px">✓</span>
+              <span x-show="si===currentActivationStep && !doneSteps.includes(si)" class="w-3 h-3 rounded-full bg-blue-400 pulse-green"></span>
+              <span x-show="si!==currentActivationStep && !doneSteps.includes(si)" class="w-2 h-2 rounded-full" style="background:#374151"></span>
+            </div>
+            <div class="flex-1">
+              <span :class="doneSteps.includes(si) ? 'text-green-400' : si===currentActivationStep ? 'text-indigo-300' : 'text-gray-600'" x-text="step.label"></span>
+              <span x-show="doneSteps.includes(si)" class="text-xs text-gray-500 ml-2" x-text="step.detail"></span>
+            </div>
+          </div>
+        </template>
+        <!-- Progress bar -->
+        <div class="mt-4 h-1.5 rounded-full" style="background:#2a2a3d">
+          <div class="h-1.5 rounded-full bg-green-500 transition-all duration-500"
+               :style="'width:' + Math.round((doneSteps.length / activationSteps.length) * 100) + '%'"></div>
+        </div>
+      </div>
+
+      <!-- Activated success -->
+      <div x-show="activated" class="rounded-xl p-6 success-anim" style="background:rgba(16,185,129,.07);border:1px solid rgba(16,185,129,.35);display:none">
+        <div class="flex items-center gap-4 mb-5">
+          <div class="w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0" style="background:rgba(16,185,129,.2);border:2px solid rgba(16,185,129,.5)">
+            <i data-lucide="check" style="width:24px;height:24px;color:#34d399"></i>
+          </div>
+          <div>
+            <h3 class="text-lg font-bold text-green-400">Playbook Activated Successfully</h3>
+            <p class="text-sm text-gray-400">SENTRA is autonomously managing this disruption. All 6 agents deployed.</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-4 gap-4 mb-5">
+          <div class="rounded-lg p-3 text-center" style="background:#12121c;border:1px solid #2a2a3d">
+            <p class="text-xl font-bold text-white">18 days</p>
+            <p class="text-xs text-gray-500">Est. resolution</p>
+          </div>
+          <div class="rounded-lg p-3 text-center" style="background:#12121c;border:1px solid #2a2a3d">
+            <p class="text-xl font-bold text-green-400" x-text="'$' + netSavings[selectedAlt].toLocaleString()"></p>
+            <p class="text-xs text-gray-500">Exposure avoided</p>
+          </div>
+          <div class="rounded-lg p-3 text-center" style="background:#12121c;border:1px solid #2a2a3d">
+            <p class="text-xl font-bold text-white">24 hrs</p>
+            <p class="text-xs text-gray-500">Next status update</p>
+          </div>
+          <div class="rounded-lg p-3 text-center" style="background:#12121c;border:1px solid #2a2a3d">
+            <p class="text-xl font-bold text-indigo-400" x-text="roi[selectedAlt] + 'x'"></p>
+            <p class="text-xs text-gray-500">ROI of activation</p>
+          </div>
+        </div>
+
+        <!-- Execution log -->
+        <div class="rounded-lg p-4 text-xs" style="background:#12121c;border:1px solid #2a2a3d">
+          <p class="text-gray-500 font-semibold uppercase tracking-wider mb-3">Execution Log</p>
+          <div class="space-y-1.5 text-gray-400">
+            <p>✓ <span class="text-white">Logistics PO routed</span> → <span x-text="altNames[selectedAlt]"></span> · Booking confirmed · Ref: PO-2024-9841</p>
+            <p>✓ <span class="text-white">Reorder Agent executed</span> → SKU-882 (8,100 units, $65,610) · SKU-441 (4,200 units, $34,200) · Total: $99,810</p>
+            <p>✓ <span class="text-white">Notifications sent</span> → Procurement team (4), Operations (2), Affected customers (3) · All delivered</p>
+            <p>✓ <span class="text-white">Monitoring activated</span> → Sentinel Agent scanning every 2 hrs · Next check: in 2 hours</p>
+            <p>✓ <span class="text-white">Audit trail logged</span> → Playbook ID: PB-2024-047 · Full reasoning trace saved</p>
+          </div>
+        </div>
+
+        <p class="text-xs text-gray-600 mt-3 text-center">Full execution log available in Agent Console → Audit Trail</p>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+function playbook() {
+  return {
+    selectedAlt: 0,
+    activating: false,
+    activated: false,
+    doneSteps: [],
+    currentActivationStep: 0,
+    altNames: ['Metro Logistics USA', 'AsiaFreight Express', 'Transpacific Cargo'],
+    netSavings: [312800, 329800, 299200],
+    altCosts:   [27200,  10200,  40800],
+    roi:        ['11.5x', '32.3x', '7.3x'],
+    altDetails: [
+      { short: 'Metro Logistics', tradeoff: 'Lowest risk · +8% cost · +2 days' },
+      { short: 'AsiaFreight',     tradeoff: 'Cheapest · Med risk · Capacity TBC' },
+      { short: 'Transpacific',    tradeoff: 'Confirmed · Highest cost · +5 days' },
+    ],
+    activationSteps: [
+      { label: 'Validating alternative supplier capacity and booking window…', detail: 'Confirmed ✓' },
+      { label: 'Routing logistics PO to selected provider…',                  detail: 'PO-2024-9841 issued ✓' },
+      { label: 'Executing Reorder Agent — SKU-882 and SKU-441 emergency orders…', detail: '$99,810 committed ✓' },
+      { label: 'Sending disruption alerts to procurement, ops, and customers…', detail: '9 recipients notified ✓' },
+      { label: 'Activating continuous Sentinel monitoring for this disruption…', detail: '2hr scan interval set ✓' },
+    ],
+    costChart: null,
+
+    init() {
+      this.$nextTick(() => {
+        lucide.createIcons();
+        this.buildCostChart();
+      });
+    },
+
+    selectAlt(i) {
+      this.selectedAlt = i;
+      this.activationSteps[1].label = `Routing logistics PO to ${this.altNames[i]}…`;
+      this.$nextTick(() => this.buildCostChart());
+    },
+
+    buildCostChart() {
+      const canvas = document.getElementById('costChart');
+      if (!canvas) return;
+      if (this.costChart) { this.costChart.destroy(); }
+      const savings  = this.netSavings;
+      const costs    = this.altCosts;
+      const selected = this.selectedAlt;
+      const bgSavings = ['#6366f1','#d97706','#dc2626'].map((c,i) =>
+        i === selected ? c : c + '55'
+      );
+      const bgCosts = ['rgba(244,63,94,.5)','rgba(244,63,94,.5)','rgba(244,63,94,.5)'].map((c,i) =>
+        i === selected ? 'rgba(244,63,94,.8)' : 'rgba(244,63,94,.3)'
+      );
+      this.costChart = new Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: ['Metro USA', 'AsiaFreight', 'Transpacific'],
+          datasets: [
+            {
+              label: 'Net Savings',
+              data: savings,
+              backgroundColor: bgSavings,
+              borderRadius: 4,
+              borderWidth: 0,
+            },
+            {
+              label: 'Mitigation Cost',
+              data: costs,
+              backgroundColor: bgCosts,
+              borderRadius: 4,
+              borderWidth: 0,
+            }
+          ]
+        },
+        options: {
+          animation: { duration: 500 },
+          plugins: {
+            legend: {
+              display: true,
+              labels: { color: '#6b7280', font: { size: 9 }, boxWidth: 10, padding: 8 }
+            },
+            tooltip: {
+              callbacks: {
+                label: ctx => ctx.dataset.label + ': $' + ctx.raw.toLocaleString()
+              }
+            }
+          },
+          scales: {
+            x: { ticks: { color: '#6b7280', font: { size: 9 } }, grid: { color: '#2a2a3d' } },
+            y: { ticks: { color: '#6b7280', font: { size: 9 }, callback: v => '$' + (v/1000).toFixed(0) + 'K' }, grid: { color: '#2a2a3d' } }
+          }
+        }
+      });
+    },
+
+    async activate() {
+      this.activating = true;
+      this.doneSteps = [];
+      this.currentActivationStep = 0;
+      for (let i = 0; i < this.activationSteps.length; i++) {
+        this.currentActivationStep = i;
+        await new Promise(r => setTimeout(r, 1000));
+        this.doneSteps.push(i);
+      }
+      await new Promise(r => setTimeout(r, 500));
+      this.activating = false;
+      this.activated = true;
+      this.$nextTick(() => lucide.createIcons());
+    }
+  }
+}
+</script>
+</body>
+</html>

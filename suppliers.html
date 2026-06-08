@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SENTRA AI — Supplier Intelligence Hub</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config={theme:{extend:{colors:{s900:'#0a0a0f',s800:'#12121c',s700:'#0f0f18',s600:'#2a2a3d'}}}}</script>
+  <script src="auth.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+  <style>
+    body{background:#0a0a0f}
+    .card{background:#12121c;border:1px solid #2a2a3d;border-radius:.75rem}
+    .pulse-green{animation:pg 2s infinite}
+    @keyframes pg{0%,100%{opacity:1}50%{opacity:.4}}
+    .row-hover:hover{background:#0f0f18;cursor:pointer}
+    ::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:#12121c}::-webkit-scrollbar-thumb{background:#2a2a3d;border-radius:2px}
+    .typewriter::after{content:'|';animation:blink 1s infinite}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+    .slide-down{animation:sd .25s ease-out}
+    @keyframes sd{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+  </style>
+</head>
+<body class="text-gray-100 min-h-screen flex">
+
+<!-- SIDEBAR -->
+<aside class="w-60 flex-shrink-0 flex flex-col min-h-screen fixed left-0 top-0 z-50" style="background:#0a0a0f;border-right:1px solid #2a2a3d">
+  <div class="p-5 border-b" style="border-color:#2a2a3d">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg flex items-center justify-center" style="background:rgba(99,102,241,.2);border:1px solid rgba(99,102,241,.4)">
+        <i data-lucide="shield" style="width:18px;height:18px;color:#6366f1"></i>
+      </div>
+      <div><div class="font-bold text-white text-base tracking-widest">SENTRA</div><div class="text-xs text-gray-500">Supply Chain AI</div></div>
+    </div>
+  </div>
+  <nav class="flex-1 p-3 space-y-1">
+    <a href="index.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors">
+      <i data-lucide="layout-dashboard" style="width:16px;height:16px"></i> Command Center</a>
+    <a href="suppliers.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-white text-sm font-medium" style="background:rgba(99,102,241,.12);border-left:3px solid #6366f1">
+      <i data-lucide="building-2" style="width:16px;height:16px;color:#6366f1"></i> Supplier Hub</a>
+    <a href="agent.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors">
+      <i data-lucide="bot" style="width:16px;height:16px"></i> Agent Console</a>
+    <a href="playbook.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors">
+      <i data-lucide="shield-alert" style="width:16px;height:16px"></i> Disruption Playbook</a>
+    <a href="chat.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors">
+      <i data-lucide="message-circle" style="width:16px;height:16px"></i> Procurement Chat</a>
+    <a href="timeline.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors">
+      <i data-lucide="gantt-chart" style="width:16px;height:16px"></i> Risk Timeline</a>
+  </nav>
+  <div class="p-4 border-t" style="border-color:#2a2a3d">
+    <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-green-400 pulse-green"></span><span class="text-xs text-gray-400">6 Agents Active</span></div>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<div class="ml-60 flex-1 flex flex-col" x-data="supplierHub()" x-init="init()">
+
+  <!-- Header -->
+  <header class="px-8 py-4 flex items-center justify-between border-b sticky top-0 z-40" style="background:#0a0a0f;border-color:#2a2a3d">
+    <div>
+      <h1 class="text-xl font-bold text-white">Supplier Intelligence Hub</h1>
+      <p class="text-xs text-gray-500">AI-powered risk profiles · <span class="text-gray-400" x-text="suppliers.length"></span> suppliers monitored</p>
+    </div>
+    <div class="flex items-center gap-3">
+      <input x-model="search" type="text" placeholder="Search suppliers…" class="text-sm text-gray-300 placeholder-gray-600 rounded-lg px-4 py-2 w-52 focus:outline-none focus:border-indigo-500 border" style="background:#0f0f18;border-color:#2a2a3d" />
+      <div class="flex gap-1">
+        <template x-for="f in ['all','high','medium','low']">
+          <button @click="filter=f" :class="filter===f ? 'text-white border-indigo-500' : 'text-gray-500 border-s600 hover:text-gray-300'" class="px-3 py-1.5 text-xs rounded-lg border font-medium capitalize transition-colors" :style="filter===f ? 'background:rgba(99,102,241,.2)' : 'background:#0f0f18'" x-text="f"></button>
+        </template>
+      </div>
+      <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white" style="background:#4f46e5" x-data x-text="(window.SENTRA_SESSION && window.SENTRA_SESSION.initials) || 'MM'"></div>
+      <button @click="sentraLogout()" x-data class="text-xs text-gray-500 hover:text-red-400 transition-colors">
+        <i data-lucide="log-out" style="width:14px;height:14px"></i>
+      </button>
+    </div>
+  </header>
+
+  <main class="flex-1 p-8 space-y-6">
+    <!-- Supplier Table -->
+    <div class="card overflow-hidden">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="text-xs text-gray-500 uppercase tracking-wider border-b" style="border-color:#2a2a3d;background:#0f0f18">
+            <th class="text-left px-5 py-3 font-semibold">Supplier</th>
+            <th class="text-left px-4 py-3 font-semibold">Category</th>
+            <th class="text-left px-4 py-3 font-semibold">Risk Score</th>
+            <th class="text-left px-4 py-3 font-semibold">30-Day Trend</th>
+            <th class="text-left px-4 py-3 font-semibold">Grade</th>
+            <th class="text-left px-4 py-3 font-semibold">On-Time</th>
+            <th class="text-left px-4 py-3 font-semibold">Updated</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="s in filtered" :key="s.id">
+            <tr @click="selectSupplier(s)" class="border-b row-hover transition-colors" style="border-color:#0f0f18" :class="selected && selected.id===s.id ? 'bg-s700' : ''">
+              <td class="px-5 py-3.5">
+                <div class="flex items-center gap-2">
+                  <span x-text="s.flag" class="text-base"></span>
+                  <div>
+                    <p class="font-semibold text-white text-sm" x-text="s.name"></p>
+                    <p class="text-xs text-gray-500" x-text="s.country"></p>
+                  </div>
+                </div>
+              </td>
+              <td class="px-4 py-3.5">
+                <span class="text-xs px-2 py-1 rounded-full text-gray-300" style="background:#2a2a3d" x-text="s.category"></span>
+              </td>
+              <td class="px-4 py-3.5">
+                <span class="text-xs px-2.5 py-1 rounded-full font-bold"
+                  :class="s.riskScore>=65 ? 'text-red-400' : s.riskScore>=40 ? 'text-amber-400' : 'text-green-400'"
+                  :style="s.riskScore>=65 ? 'background:rgba(244,63,94,.15);border:1px solid rgba(244,63,94,.35)' : s.riskScore>=40 ? 'background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.35)' : 'background:rgba(16,185,129,.15);border:1px solid rgba(16,185,129,.35)'"
+                  x-text="s.riskScore"></span>
+              </td>
+              <td class="px-4 py-3.5 text-xs"
+                :class="s.trend==='rising' ? 'text-red-400' : s.trend==='improving' ? 'text-green-400' : 'text-amber-400'"
+                x-text="s.trend==='rising' ? '↑ Rising' : s.trend==='improving' ? '↓ Improving' : '→ Stable'">
+              </td>
+              <td class="px-4 py-3.5">
+                <span class="text-xs font-bold"
+                  :class="['A','A-','A+'].some(g=>s.financialGrade.startsWith(g.charAt(0))) ? (s.financialGrade.startsWith('A') ? 'text-green-400' : 'text-amber-400') : s.financialGrade.startsWith('B') ? 'text-amber-400' : 'text-red-400'"
+                  x-text="s.financialGrade"></span>
+              </td>
+              <td class="px-4 py-3.5 text-xs text-gray-400" x-text="s.onTimeDelivery + '%'"></td>
+              <td class="px-4 py-3.5 text-xs text-gray-500" x-text="s.lastUpdated"></td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+      <div x-show="filtered.length===0" class="text-center py-10 text-gray-600 text-sm">No suppliers match your filter.</div>
+    </div>
+
+    <!-- Detail Panel -->
+    <div x-show="selected" x-transition class="card p-6 slide-down" style="display:none">
+      <div class="flex items-start justify-between mb-6">
+        <div class="flex items-center gap-4">
+          <span x-text="selected?.flag" class="text-3xl"></span>
+          <div>
+            <h2 class="text-lg font-bold text-white" x-text="selected?.name"></h2>
+            <p class="text-sm text-gray-400" x-text="(selected?.category || '') + ' · ' + (selected?.country || '')"></p>
+          </div>
+          <span class="text-xs px-3 py-1 rounded-full font-bold"
+            :class="selected?.riskScore>=65 ? 'text-red-400' : selected?.riskScore>=40 ? 'text-amber-400' : 'text-green-400'"
+            :style="selected?.riskScore>=65 ? 'background:rgba(244,63,94,.15);border:1px solid rgba(244,63,94,.35)' : selected?.riskScore>=40 ? 'background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.35)' : 'background:rgba(16,185,129,.15);border:1px solid rgba(16,185,129,.35)'"
+            x-text="'Risk Score: ' + (selected?.riskScore || '') + '/100'"></span>
+        </div>
+        <button @click="selected=null;aiSummary='';aiDone=false" class="text-gray-500 hover:text-white transition-colors">
+          <i data-lucide="x" style="width:20px;height:20px"></i>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-4 gap-6">
+
+        <!-- Risk Gauge -->
+        <div class="text-center">
+          <canvas :id="'gauge-'+selected?.id" width="130" height="130"></canvas>
+          <p class="text-xs text-gray-500 mt-2">Current Risk Score</p>
+          <div class="mt-2">
+            <span class="text-2xl font-bold"
+              :class="selected?.riskScore>=65 ? 'text-red-400' : selected?.riskScore>=40 ? 'text-amber-400' : 'text-green-400'"
+              x-text="selected?.financialGrade"></span>
+            <p class="text-xs text-gray-500 mt-1">Financial Grade</p>
+          </div>
+        </div>
+
+        <!-- Trend Chart -->
+        <div>
+          <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">30-Day Risk Trend</p>
+          <canvas :id="'trend-'+selected?.id" height="110"></canvas>
+          <p class="text-xs text-gray-600 mt-2" x-text="selected?.trendDelta"></p>
+        </div>
+
+        <!-- Risk Factors -->
+        <div>
+          <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Top Risk Factors</p>
+          <div class="space-y-2.5">
+            <template x-for="(f, fi) in selected?.riskFactors || []" :key="fi">
+              <div class="flex items-start gap-2 text-xs text-gray-400 leading-relaxed">
+                <span class="w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0"
+                  :class="f.includes('Geopolit') ? 'bg-amber-400' : f.includes('Financial') ? 'bg-red-400' : f.includes('Logistics') ? 'bg-blue-400' : 'bg-purple-400'"></span>
+                <span x-text="f"></span>
+              </div>
+            </template>
+          </div>
+          <div class="mt-3 pt-3 border-t text-xs" style="border-color:#2a2a3d">
+            <p class="text-gray-500"><span class="text-gray-400 font-medium">Cert:</span> <span x-text="selected?.certExpiry"></span></p>
+          </div>
+        </div>
+
+        <!-- AI Analysis -->
+        <div class="rounded-lg p-4" style="background:#0f0f18;border:1px solid #2a2a3d">
+          <div class="flex items-center gap-2 mb-3">
+            <i data-lucide="bot" style="width:14px;height:14px;color:#6366f1"></i>
+            <p class="text-xs font-semibold text-indigo-400 uppercase tracking-wider">AI Analysis</p>
+          </div>
+
+          <div x-show="!aiLoading && !aiDone">
+            <p class="text-xs text-gray-500 mb-3">Click to generate a real-time risk brief powered by SENTRA's Sentinel Agent.</p>
+            <button @click="generateAI()" class="w-full py-2 rounded-lg text-xs font-semibold text-white transition-colors" style="background:#4f46e5">
+              ⚡ Generate AI Analysis
+            </button>
+          </div>
+
+          <div x-show="aiLoading" class="text-center py-4">
+            <div class="flex items-center justify-center gap-1.5 mb-2">
+              <span class="w-2 h-2 rounded-full bg-indigo-400" style="animation:pg 0.6s infinite"></span>
+              <span class="w-2 h-2 rounded-full bg-indigo-400" style="animation:pg 0.6s infinite .2s"></span>
+              <span class="w-2 h-2 rounded-full bg-indigo-400" style="animation:pg 0.6s infinite .4s"></span>
+            </div>
+            <p class="text-xs text-gray-500">Sentinel Agent scanning…</p>
+          </div>
+
+          <div x-show="aiDone">
+            <p id="aiText" class="text-xs text-gray-300 leading-relaxed mb-3"></p>
+            <div class="flex items-center justify-between text-xs text-gray-600">
+              <span>Confidence: <span class="text-green-400 font-medium">87%</span></span>
+              <span>Just now</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action buttons -->
+      <div class="flex gap-3 mt-5 pt-4 border-t" style="border-color:#2a2a3d">
+        <button @click="toast('Added to Watch List ✓')" class="px-4 py-2 rounded-lg text-xs font-medium text-indigo-400 border border-indigo-500/30 hover:bg-indigo-500/10 transition-colors">
+          + Add to Watch List
+        </button>
+        <button @click="toast('Compliance doc request sent to supplier ✓')" class="px-4 py-2 rounded-lg text-xs font-medium text-gray-400 border hover:bg-s700 transition-colors" style="border-color:#2a2a3d">
+          Request Compliance Docs
+        </button>
+        <a href="playbook.html" class="px-4 py-2 rounded-lg text-xs font-medium text-amber-400 border border-amber-500/30 hover:bg-amber-500/10 transition-colors">
+          View Disruption Playbook →
+        </a>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Toast -->
+  <div x-show="toastMsg" x-transition class="fixed bottom-6 right-6 px-4 py-3 rounded-lg text-sm font-medium text-white z-50" style="background:#16a34a;display:none" x-text="toastMsg"></div>
+</div>
+
+<script>
+function supplierHub() {
+  return {
+    suppliers: [],
+    search: '',
+    filter: 'all',
+    selected: null,
+    aiLoading: false,
+    aiDone: false,
+    aiSummary: '',
+    toastMsg: '',
+    gaugeChart: null,
+    trendChart: null,
+
+    get filtered() {
+      return this.suppliers.filter(s => {
+        const m = s.name.toLowerCase().includes(this.search.toLowerCase()) ||
+                  s.category.toLowerCase().includes(this.search.toLowerCase()) ||
+                  s.country.toLowerCase().includes(this.search.toLowerCase());
+        const f = this.filter === 'all' ||
+                  (this.filter === 'high' && s.riskScore >= 65) ||
+                  (this.filter === 'medium' && s.riskScore >= 40 && s.riskScore < 65) ||
+                  (this.filter === 'low' && s.riskScore < 40);
+        return m && f;
+      });
+    },
+
+    async init() {
+      this.suppliers = [
+        {
+          "id": 1, "name": "Fujikura Corp", "country": "Japan", "flag": "🇯🇵",
+          "category": "Electronics", "riskScore": 71, "trend": "rising", "trendDelta": "+8 this week",
+          "financialGrade": "C+", "lastUpdated": "Today",
+          "riskFactors": [
+            "Geopolitical: Japan-China trade tension — tariff escalation risk on electronics exports",
+            "Financial: Q3 revenue declined 18% YoY per latest filing — working capital stress",
+            "Logistics: Primary port (Nagoya) operating at 94% capacity — 5-7 day average delay"
+          ],
+          "newsScore": 34, "trendData": [62,61,65,63,68,70,71],
+          "certExpiry": "ISO 9001 — expires in 31 days", "annualSpend": 1240000, "leadTimeDays": 28, "onTimeDelivery": 74
+        },
+        {
+          "id": 2, "name": "PolyPak Industries", "country": "China", "flag": "🇨🇳",
+          "category": "Packaging", "riskScore": 58, "trend": "stable", "trendDelta": "0 this week",
+          "financialGrade": "B-", "lastUpdated": "Today",
+          "riskFactors": [
+            "Geopolitical: US-China tariff uncertainty — export pricing volatility on packaging materials",
+            "Logistics: Shenzhen port congestion — 7-10 day average delay reported since Q3",
+            "Regulatory: New EU packaging compliance rules effective Q1 next year — documentation gap"
+          ],
+          "newsScore": 48, "trendData": [55,57,56,58,57,59,58],
+          "certExpiry": "FDA Registration — valid until 2026", "annualSpend": 680000, "leadTimeDays": 35, "onTimeDelivery": 81
+        },
+        {
+          "id": 3, "name": "Metro Metals Inc", "country": "USA", "flag": "🇺🇸",
+          "category": "Raw Materials", "riskScore": 23, "trend": "improving", "trendDelta": "-5 this week",
+          "financialGrade": "A-", "lastUpdated": "Today",
+          "riskFactors": [
+            "Market: Aluminum spot price volatility — 12% price swing last quarter, hedging in place",
+            "Seasonal: Minor risk from Great Lakes shipping season — November through March",
+            "Labor: Union contract renewal in 8 months — preliminary talks underway, low risk"
+          ],
+          "newsScore": 78, "trendData": [32,30,28,27,26,24,23],
+          "certExpiry": "ISO 14001 — valid until 2027", "annualSpend": 2100000, "leadTimeDays": 14, "onTimeDelivery": 97
+        },
+        {
+          "id": 4, "name": "GlobalTex Ltd", "country": "Bangladesh", "flag": "🇧🇩",
+          "category": "Textiles", "riskScore": 64, "trend": "rising", "trendDelta": "+11 this week",
+          "financialGrade": "C", "lastUpdated": "Yesterday",
+          "riskFactors": [
+            "Geopolitical: Export restriction risk — regulatory review underway, outcome expected 60 days",
+            "Financial: Working capital stress — payment delays reported by 2 peer manufacturers",
+            "ESG: Labor practice audit scheduled next month — potential compliance findings"
+          ],
+          "newsScore": 41, "trendData": [50,52,53,55,58,62,64],
+          "certExpiry": "OEKO-TEX Standard 100 — expires in 45 days", "annualSpend": 890000, "leadTimeDays": 42, "onTimeDelivery": 78
+        },
+        {
+          "id": 5, "name": "ChemSource GmbH", "country": "Germany", "flag": "🇩🇪",
+          "category": "Chemicals", "riskScore": 31, "trend": "stable", "trendDelta": "+1 this week",
+          "financialGrade": "A", "lastUpdated": "Today",
+          "riskFactors": [
+            "Regulatory: EU REACH compliance update — minor documentation submission required by Q1",
+            "Logistics: Rhine River water level — low seasonal impact on inland barge transport",
+            "Currency: EUR/USD fluctuation — 8% swing affecting invoice pricing on USD contracts"
+          ],
+          "newsScore": 72, "trendData": [30,32,31,30,30,31,31],
+          "certExpiry": "ISO 45001 — valid until 2028", "annualSpend": 450000, "leadTimeDays": 18, "onTimeDelivery": 95
+        },
+        {
+          "id": 6, "name": "Pacific Freight Co", "country": "Singapore", "flag": "🇸🇬",
+          "category": "Logistics", "riskScore": 77, "trend": "rising", "trendDelta": "+14 this week",
+          "financialGrade": "B", "lastUpdated": "Today",
+          "riskFactors": [
+            "Logistics: Port congestion at Singapore PSA terminal — 78% probability of 14-21 day delay",
+            "Geopolitical: South China Sea shipping lane monitoring elevated — alternate routing needed",
+            "Operational: Vessel capacity shortage — peak season booking pressure, limited availability"
+          ],
+          "newsScore": 29, "trendData": [55,58,60,64,68,73,77],
+          "certExpiry": "ISO 28000 Supply Chain Security — valid until 2026", "annualSpend": 1870000, "leadTimeDays": 22, "onTimeDelivery": 69
+        },
+        {
+          "id": 7, "name": "Apex Fasteners", "country": "Mexico", "flag": "🇲🇽",
+          "category": "Components", "riskScore": 44, "trend": "improving", "trendDelta": "-6 this week",
+          "financialGrade": "B+", "lastUpdated": "2 days ago",
+          "riskFactors": [
+            "Currency: MXN volatility — pricing exposure on USD-denominated long-term contracts",
+            "Logistics: Laredo border crossing — minor delays monitored, 1-2 day average impact",
+            "Operational: New plant expansion — temporary 15% capacity constraint for 6 weeks"
+          ],
+          "newsScore": 61, "trendData": [52,50,49,48,46,45,44],
+          "certExpiry": "IATF 16949 Automotive — valid until 2025", "annualSpend": 320000, "leadTimeDays": 21, "onTimeDelivery": 88
+        },
+        {
+          "id": 8, "name": "NovaCast Foundry", "country": "India", "flag": "🇮🇳",
+          "category": "Castings", "riskScore": 55, "trend": "stable", "trendDelta": "+2 this week",
+          "financialGrade": "B-", "lastUpdated": "Today",
+          "riskFactors": [
+            "Infrastructure: Monsoon season risk — road transport delays possible through September",
+            "Energy: Power grid reliability concerns in Gujarat region — backup generator capacity limited",
+            "Financial: Moderate leverage ratio — monitoring covenant headroom on credit facility"
+          ],
+          "newsScore": 55, "trendData": [52,53,54,54,55,55,55],
+          "certExpiry": "ISO 9001 Quality — valid until 2026", "annualSpend": 560000, "leadTimeDays": 38, "onTimeDelivery": 83
+        },
+        {
+          "id": 9, "name": "KarachiTex Mills", "country": "Pakistan", "flag": "🇵🇰",
+          "category": "Textiles", "riskScore": 68, "trend": "rising", "trendDelta": "+9 this week",
+          "financialGrade": "C", "lastUpdated": "Today",
+          "riskFactors": [
+            "Geopolitical: Regional instability escalation — export disruption probability elevated to 62%",
+            "Financial: PKR currency depreciation 22% YTD — USD-denominated contract cost pressure rising",
+            "Infrastructure: Karachi port congestion — average 8-12 day delay on containerised shipments"
+          ],
+          "newsScore": 31, "trendData": [55,57,59,61,63,66,68],
+          "certExpiry": "OEKO-TEX Standard 100 — expires in 60 days", "annualSpend": 740000, "leadTimeDays": 38, "onTimeDelivery": 72
+        },
+        {
+          "id": 10, "name": "Istanbul Steel Works", "country": "Türkiye", "flag": "🇹🇷",
+          "category": "Raw Materials", "riskScore": 52, "trend": "stable", "trendDelta": "+3 this week",
+          "financialGrade": "B-", "lastUpdated": "Today",
+          "riskFactors": [
+            "Currency: TRY hyperinflation exposure — 35% annual depreciation affecting long-term pricing",
+            "Geopolitical: Bosphorus Strait transit monitoring — elevated naval activity causing minor delays",
+            "Energy: Natural gas supply constraints — production slowdowns reported at 2 partner facilities"
+          ],
+          "newsScore": 49, "trendData": [48,49,50,51,51,52,52],
+          "certExpiry": "ISO 9001 Quality — valid until 2026", "annualSpend": 980000, "leadTimeDays": 24, "onTimeDelivery": 84
+        },
+        {
+          "id": 11, "name": "Gulf Logistics FZE", "country": "UAE", "flag": "🇦🇪",
+          "category": "Logistics", "riskScore": 29, "trend": "improving", "trendDelta": "-4 this week",
+          "financialGrade": "A-", "lastUpdated": "Today",
+          "riskFactors": [
+            "Geopolitical: Strait of Hormuz monitoring — low-level tension, no operational impact currently",
+            "Market: Jebel Ali port expansion causing minor lane reconfigurations — 1-2 day variance",
+            "Seasonal: Summer heat protocols — minor throughput reduction July-August, fully planned"
+          ],
+          "newsScore": 74, "trendData": [35,33,32,31,30,29,29],
+          "certExpiry": "ISO 28000 Supply Chain Security — valid until 2027", "annualSpend": 1350000, "leadTimeDays": 16, "onTimeDelivery": 93
+        },
+        {
+          "id": 12, "name": "Monaco Precision Parts", "country": "Monaco", "flag": "🇲🇨",
+          "category": "Components", "riskScore": 18, "trend": "improving", "trendDelta": "-2 this week",
+          "financialGrade": "A+", "lastUpdated": "Today",
+          "riskFactors": [
+            "Market: EUR/USD exchange rate — minor 6% variance on USD-invoiced precision components",
+            "Capacity: Small-batch specialist supplier — limited scale-up ability beyond 200% base volume",
+            "Logistics: Monaco port limited capacity — all shipments routed via Nice Côte d'Azur port"
+          ],
+          "newsScore": 88, "trendData": [22,21,20,20,19,18,18],
+          "certExpiry": "AS9100D Aerospace — valid until 2028", "annualSpend": 290000, "leadTimeDays": 12, "onTimeDelivery": 99
+        },
+        {
+          "id": 13, "name": "SwissPharm AG", "country": "Switzerland", "flag": "🇨🇭",
+          "category": "Chemicals", "riskScore": 15, "trend": "stable", "trendDelta": "0 this week",
+          "financialGrade": "A+", "lastUpdated": "Today",
+          "riskFactors": [
+            "Currency: CHF safe-haven appreciation — 9% cost increase on non-CHF contracts in past quarter",
+            "Regulatory: Swiss Chemicals Act update — minor annual compliance review, no disruption expected",
+            "Capacity: High-precision batch production — 6-week lead time on custom formulations"
+          ],
+          "newsScore": 91, "trendData": [16,16,15,15,15,15,15],
+          "certExpiry": "ISO 9001 & GMP — valid until 2029", "annualSpend": 520000, "leadTimeDays": 21, "onTimeDelivery": 98
+        }
+      ];
+      this.$nextTick(() => lucide.createIcons());
+    },
+
+    async selectSupplier(s) {
+      this.selected = s;
+      this.aiLoading = false;
+      this.aiDone = false;
+      this.aiSummary = '';
+      document.getElementById('aiText') && (document.getElementById('aiText').textContent = '');
+      await this.$nextTick();
+      lucide.createIcons();
+      this.buildGauge(s);
+      this.buildTrend(s);
+    },
+
+    buildGauge(s) {
+      const id = 'gauge-' + s.id;
+      const canvas = document.getElementById(id);
+      if (!canvas) return;
+      if (this.gaugeChart) { this.gaugeChart.destroy(); }
+      const color = s.riskScore >= 65 ? '#f43f5e' : s.riskScore >= 40 ? '#f59e0b' : '#10b981';
+      const plugin = {
+        id: 'gc', afterDraw(chart) {
+          const {ctx:c, chartArea:{width,height,left,top}} = chart;
+          c.save(); c.font='bold 28px system-ui'; c.fillStyle='#fff'; c.textAlign='center';
+          c.fillText(s.riskScore, left+width/2, top+height/2+6); c.restore();
+        }
+      };
+      this.gaugeChart = new Chart(canvas.getContext('2d'), {
+        type:'doughnut',
+        data:{datasets:[{data:[s.riskScore,100-s.riskScore],backgroundColor:[color,'#2a2a3d'],borderWidth:0,cutout:'74%'}]},
+        options:{animation:{duration:900},plugins:{legend:{display:false},tooltip:{enabled:false}}},
+        plugins:[plugin]
+      });
+    },
+
+    buildTrend(s) {
+      const id = 'trend-' + s.id;
+      const canvas = document.getElementById(id);
+      if (!canvas) return;
+      if (this.trendChart) { this.trendChart.destroy(); }
+      const color = s.trend==='rising' ? '#f43f5e' : s.trend==='improving' ? '#10b981' : '#f59e0b';
+      this.trendChart = new Chart(canvas.getContext('2d'), {
+        type:'line',
+        data:{
+          labels:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+          datasets:[{data:s.trendData,borderColor:color,backgroundColor:color+'22',fill:true,tension:0.4,pointRadius:3,pointBackgroundColor:color,borderWidth:2}]
+        },
+        options:{
+          animation:{duration:800},
+          plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>'Risk: '+ctx.raw}}},
+          scales:{
+            x:{ticks:{color:'#6b7280',font:{size:10}},grid:{color:'#2a2a3d'}},
+            y:{ticks:{color:'#6b7280',font:{size:10}},grid:{color:'#2a2a3d'},min:0,max:100}
+          }
+        }
+      });
+    },
+
+    async generateAI() {
+      if (!this.selected) return;
+      this.aiLoading = true;
+      this.aiDone = false;
+      try {
+        const controller = new AbortController();
+        setTimeout(() => controller.abort(), 4000);
+        const res = await fetch('http://localhost:8000/api/supplier-summary', {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({
+            supplier_name: this.selected.name,
+            country: this.selected.country,
+            category: this.selected.category,
+            risk_score: this.selected.riskScore,
+            risk_factors: this.selected.riskFactors,
+            financial_grade: this.selected.financialGrade
+          }),
+          signal: controller.signal
+        });
+        const data = await res.json();
+        this.aiSummary = data.summary || data.detail || 'Analysis complete.';
+      } catch(e) {
+        const s = this.selected;
+        const level = s.riskScore >= 65 ? 'high' : s.riskScore >= 40 ? 'moderate' : 'low';
+        const urgency = s.riskScore >= 65 ? 'requires immediate procurement action' : s.riskScore >= 40 ? 'warrants active monitoring and contingency planning' : 'is within acceptable risk tolerance';
+        const primaryDriver = s.riskFactors[0].split('—')[1]?.trim() || s.riskFactors[0].split(':').slice(1).join(':').trim() || s.riskFactors[0];
+        const secondaryDriver = s.riskFactors[1]?.split('—')[1]?.trim() || s.riskFactors[1]?.split(':').slice(1).join(':').trim() || '';
+        this.aiSummary = `${s.name} presents ${level} supply chain risk at ${s.riskScore}/100 (Grade: ${s.financialGrade}), primarily driven by ${primaryDriver.toLowerCase()}. ${secondaryDriver ? 'A secondary concern is ' + secondaryDriver.toLowerCase() + ', which compounds the overall exposure picture.' : 'The current risk trajectory is ' + (s.trend === 'rising' ? 'deteriorating and requires close attention.' : s.trend === 'improving' ? 'improving, though caution remains warranted.' : 'stable but should be monitored quarterly.')} This supplier ${urgency} — a procurement review within the next 14 days is recommended to assess contingency options.`;
+      }
+      this.aiLoading = false;
+      this.aiDone = true;
+      await this.$nextTick();
+      this.typewrite('aiText', this.aiSummary);
+    },
+
+    async typewrite(elId, text, speed=18) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      el.textContent = '';
+      for (let i=0; i<text.length; i++) {
+        el.textContent += text[i];
+        await new Promise(r => setTimeout(r, speed));
+      }
+    },
+
+    toast(msg) {
+      this.toastMsg = msg;
+      setTimeout(() => this.toastMsg = '', 3000);
+    }
+  }
+}
+</script>
+</body>
+</html>

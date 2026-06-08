@@ -1,0 +1,12 @@
+[
+  { "agent": "Sentinel Agent", "action": "Flagged Fujikura Corp: Financial stress signals detected in latest Q3 filing — revenue down 18%", "time": "2 min ago", "icon": "eye", "color": "red" },
+  { "agent": "Reorder Agent", "action": "PO #4471 executed — $34,200 with Metro Metals Inc for SKU-441 (Raw Aluminum, 4,200 units)", "time": "14 min ago", "icon": "shopping-cart", "color": "blue" },
+  { "agent": "RFQ Agent", "action": "3 quotes received for SKU-882 Circuit Assemblies. Lowest bid: $12.40/unit from ChemSource GmbH", "time": "1 hr ago", "icon": "file-text", "color": "purple" },
+  { "agent": "Compliance Agent", "action": "Apex Fasteners IATF 16949 cert expires in 31 days — renewal alert sent to procurement team", "time": "3 hrs ago", "icon": "shield-check", "color": "green" },
+  { "agent": "Sentinel Agent", "action": "Port congestion alert: Singapore PSA terminal — 78% probability, 14-21 day impact window detected", "time": "5 hrs ago", "icon": "alert-triangle", "color": "red" },
+  { "agent": "Risk Mitigation Agent", "action": "Auto-generated disruption playbook for Pacific Freight Co — 3 alternative logistics providers ranked", "time": "5 hrs ago", "icon": "git-branch", "color": "amber" },
+  { "agent": "Reporting Agent", "action": "Weekly Executive Risk Report generated and distributed to 4 recipients (COO, CFO, VP Supply Chain)", "time": "1 day ago", "icon": "bar-chart-2", "color": "blue" },
+  { "agent": "Sentinel Agent", "action": "GlobalTex Ltd export restriction risk elevated to 51% — Bangladesh regulatory review escalated", "time": "1 day ago", "icon": "globe", "color": "amber" },
+  { "agent": "Reorder Agent", "action": "Safety stock recalculation complete — SKU-882 reorder point updated from 14 to 21 days buffer", "time": "2 days ago", "icon": "refresh-cw", "color": "blue" },
+  { "agent": "Compliance Agent", "action": "GlobalTex Ltd OEKO-TEX cert expiry in 45 days — renewal request email sent to supplier contact", "time": "2 days ago", "icon": "mail", "color": "green" }
+]

@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SENTRA AI — Sign In</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            s900:'#0a0a0f', s800:'#12121c', s700:'#0f0f18', s600:'#2a2a3d'
+          }
+        }
+      }
+    }
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+  <style>
+    body { background-color:#0a0a0f; }
+    ::-webkit-scrollbar{width:4px}
+    ::-webkit-scrollbar-track{background:#12121c}
+    ::-webkit-scrollbar-thumb{background:#2a2a3d;border-radius:2px}
+
+    @keyframes float-up { from{opacity:0;transform:translateY(24px)} to{opacity:1;transform:translateY(0)} }
+    @keyframes pulse-g  { 0%,100%{opacity:1} 50%{opacity:.4} }
+    @keyframes shimmer  { 0%{background-position:-400px 0} 100%{background-position:400px 0} }
+    @keyframes spin-slow { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+
+    .fade-in  { animation: float-up .45s ease-out forwards; }
+    .pulse-green { animation: pulse-g 2s infinite; }
+
+    /* grid background */
+    .bg-grid {
+      background-image:
+        linear-gradient(rgba(99,102,241,.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(99,102,241,.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    /* glowing orbs */
+    .orb-blue  { width:520px; height:520px; background:radial-gradient(circle, rgba(99,102,241,.12) 0%, transparent 70%); border-radius:50%; position:absolute; pointer-events:none; }
+    .orb-red   { width:380px; height:380px; background:radial-gradient(circle, rgba(244,63,94,.08)  0%, transparent 70%); border-radius:50%; position:absolute; pointer-events:none; }
+
+    .card-glass {
+      background: rgba(10,10,15,.88);
+      border: 1px solid rgba(99,102,241,.18);
+      backdrop-filter: blur(20px);
+      border-radius: 1.25rem;
+    }
+
+    .input-field {
+      background: #0f0f18;
+      border: 1px solid #2a2a3d;
+      border-radius: .625rem;
+      color: #e5e7eb;
+      transition: border-color .15s;
+      width: 100%;
+      padding: .625rem .875rem;
+      font-size: .875rem;
+      outline: none;
+    }
+    .input-field:focus { border-color: rgba(99,102,241,.7); box-shadow: 0 0 0 3px rgba(99,102,241,.08); }
+    .input-field::placeholder { color: #374151; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #4f46e5, #4338ca);
+      border: 1px solid rgba(99,102,241,.4);
+      border-radius: .625rem;
+      color: white;
+      font-weight: 700;
+      font-size: .875rem;
+      padding: .75rem 1rem;
+      width: 100%;
+      cursor: pointer;
+      transition: opacity .15s, transform .1s;
+    }
+    .btn-primary:hover:not(:disabled) { opacity: .92; transform: translateY(-1px); }
+    .btn-primary:active:not(:disabled) { transform: translateY(0); }
+    .btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+
+    .error-box {
+      background: rgba(244,63,94,.1);
+      border: 1px solid rgba(244,63,94,.35);
+      border-radius: .5rem;
+      padding: .625rem .875rem;
+      font-size: .75rem;
+      color: #fb7185;
+    }
+
+    /* spinning ring on loading */
+    .spin-ring {
+      width:18px; height:18px;
+      border:2px solid rgba(255,255,255,.25);
+      border-top-color:#fff;
+      border-radius:50%;
+      animation: spin-slow .6s linear infinite;
+      display:inline-block;
+    }
+
+    /* demo credential pill */
+    .demo-pill {
+      background: rgba(99,102,241,.1);
+      border: 1px solid rgba(99,102,241,.25);
+      border-radius: .5rem;
+      padding: .5rem .75rem;
+      font-size: .7rem;
+      color: #a5b4fc;
+      cursor: pointer;
+      transition: background .15s;
+    }
+    .demo-pill:hover { background: rgba(99,102,241,.18); }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center relative overflow-hidden bg-grid">
+
+  <!-- Decorative orbs -->
+  <div class="orb-blue"  style="top:-120px;left:-160px"></div>
+  <div class="orb-red"   style="bottom:-100px;right:-80px"></div>
+  <div class="orb-blue"  style="bottom:60px;left:30%"></div>
+
+  <!-- Floating particles (pure CSS) -->
+  <div style="position:absolute;inset:0;pointer-events:none;overflow:hidden">
+    <div style="position:absolute;width:2px;height:2px;background:rgba(99,102,241,.4);border-radius:50%;top:15%;left:20%;animation:pulse-g 3s infinite"></div>
+    <div style="position:absolute;width:1px;height:1px;background:rgba(99,102,241,.3);border-radius:50%;top:65%;left:75%;animation:pulse-g 4s infinite .8s"></div>
+    <div style="position:absolute;width:2px;height:2px;background:rgba(244,63,94,.3);border-radius:50%;top:40%;left:85%;animation:pulse-g 2.5s infinite .4s"></div>
+    <div style="position:absolute;width:1px;height:1px;background:rgba(16,185,129,.3);border-radius:50%;top:80%;left:30%;animation:pulse-g 3.5s infinite 1s"></div>
+  </div>
+
+  <!-- Login Card -->
+  <div class="card-glass w-full max-w-md mx-4 p-8 fade-in" x-data="loginForm()" x-init="init()">
+
+    <!-- Logo -->
+    <div class="flex items-center gap-3 mb-8">
+      <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:rgba(99,102,241,.2);border:1px solid rgba(99,102,241,.4)">
+        <i data-lucide="shield" style="width:20px;height:20px;color:#6366f1"></i>
+      </div>
+      <div>
+        <div class="font-black text-white text-lg tracking-widest">SENTRA AI</div>
+        <div class="text-xs text-gray-500">Supply Chain Intelligence Platform</div>
+      </div>
+    </div>
+
+    <!-- Heading -->
+    <div class="mb-6">
+      <h1 class="text-2xl font-bold text-white mb-1">Welcome back</h1>
+      <p class="text-sm text-gray-500">Sign in to your Command Center</p>
+    </div>
+
+    <!-- Error -->
+    <div x-show="error" x-cloak class="error-box mb-4 flex items-center gap-2">
+      <i data-lucide="alert-circle" style="width:13px;height:13px;flex-shrink:0"></i>
+      <span x-text="error"></span>
+    </div>
+
+    <!-- Form -->
+    <form @submit.prevent="submit()" class="space-y-4">
+
+      <!-- Email -->
+      <div>
+        <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Email Address</label>
+        <div class="relative">
+          <span class="absolute left-3 top-1/2 -translate-y-1/2" style="color:#374151">
+            <i data-lucide="mail" style="width:14px;height:14px"></i>
+          </span>
+          <input x-model="email"
+                 type="email"
+                 placeholder="you@company.com"
+                 autocomplete="email"
+                 class="input-field pl-9"
+                 :class="emailErr ? 'border-red-500/60' : ''"
+                 @input="emailErr=''" />
+        </div>
+        <p x-show="emailErr" x-cloak class="text-xs text-red-400 mt-1" x-text="emailErr"></p>
+      </div>
+
+      <!-- Password -->
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <label class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Password</label>
+          <a href="#" class="text-xs text-indigo-400 hover:text-indigo-300 transition-colors">Forgot password?</a>
+        </div>
+        <div class="relative">
+          <span class="absolute left-3 top-1/2 -translate-y-1/2" style="color:#374151">
+            <i data-lucide="lock" style="width:14px;height:14px"></i>
+          </span>
+          <input x-model="password"
+                 :type="showPw ? 'text' : 'password'"
+                 placeholder="Enter your password"
+                 autocomplete="current-password"
+                 class="input-field pl-9 pr-10"
+                 :class="pwErr ? 'border-red-500/60' : ''"
+                 @input="pwErr=''" />
+          <button type="button" @click="showPw=!showPw"
+                  class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300 transition-colors">
+            <i :data-lucide="showPw ? 'eye-off' : 'eye'" style="width:14px;height:14px"></i>
+          </button>
+        </div>
+        <p x-show="pwErr" x-cloak class="text-xs text-red-400 mt-1" x-text="pwErr"></p>
+      </div>
+
+      <!-- Remember me -->
+      <div class="flex items-center gap-2">
+        <input id="remember" x-model="remember" type="checkbox"
+               class="w-4 h-4 rounded accent-indigo-500" style="accent-color:#6366f1" />
+        <label for="remember" class="text-xs text-gray-400 cursor-pointer">Keep me signed in</label>
+      </div>
+
+      <!-- Submit -->
+      <button type="submit" class="btn-primary" :disabled="loading">
+        <span x-show="!loading" class="flex items-center justify-center gap-2">
+          <i data-lucide="log-in" style="width:15px;height:15px"></i>
+          Sign In to Command Center
+        </span>
+        <span x-show="loading" class="flex items-center justify-center gap-2">
+          <span class="spin-ring"></span> Authenticating…
+        </span>
+      </button>
+    </form>
+
+    <!-- Demo credentials quick-fill -->
+    <div class="mt-5 pt-5 border-t" style="border-color:#2a2a3d">
+      <p class="text-xs text-gray-600 mb-2 text-center">Demo credentials — click to auto-fill</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button @click="fillDemo('admin@sentra.ai','Sentra@2024')" class="demo-pill text-center">
+          👤 admin@sentra.ai
+        </button>
+        <button @click="fillDemo('demo@sentra.ai','Demo@1234')" class="demo-pill text-center">
+          👤 demo@sentra.ai
+        </button>
+        <button @click="fillDemo('rumaisa@sentra.ai','MyPassword123')" class="demo-pill text-center">
+          👤 rumaisa@sentra.ai
+        </button>
+        <button @click="fillDemo('analyst@sentra.ai','Analyst@2024')" class="demo-pill text-center">
+          👤 analyst@sentra.ai
+        </button>
+      </div>
+    </div>
+
+    <!-- Register link -->
+    <p class="text-center text-xs text-gray-500 mt-5">
+      Don't have an account?
+      <a href="register.html" class="text-indigo-400 hover:text-indigo-300 font-medium transition-colors ml-1">Create account →</a>
+    </p>
+
+  </div>
+
+  <script>
+    function loginForm() {
+      return {
+        email: '',
+        password: '',
+        remember: false,
+        showPw: false,
+        loading: false,
+        error: '',
+        emailErr: '',
+        pwErr: '',
+
+        init() {
+          // If already authenticated, redirect
+          if (localStorage.getItem('sentra_auth')) {
+            window.location.replace('index.html');
+          }
+          this.$nextTick(() => lucide.createIcons());
+        },
+
+        fillDemo(e, p) {
+          this.email = e;
+          this.password = p;
+          this.error = '';
+          this.$nextTick(() => lucide.createIcons());
+        },
+
+        validate() {
+          let ok = true;
+          if (!this.email.trim()) { this.emailErr = 'Email is required.'; ok = false; }
+          else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.email)) { this.emailErr = 'Enter a valid email address.'; ok = false; }
+          if (!this.password) { this.pwErr = 'Password is required.'; ok = false; }
+          else if (this.password.length < 6) { this.pwErr = 'Password must be at least 6 characters.'; ok = false; }
+          return ok;
+        },
+
+        async submit() {
+          this.error = '';
+          if (!this.validate()) return;
+
+          this.loading = true;
+          // Simulate network latency
+          await new Promise(r => setTimeout(r, 900));
+
+          // Load registered users from localStorage
+          const users = JSON.parse(localStorage.getItem('sentra_users') || '[]');
+
+          // Always allow built-in demo accounts
+          const builtIn = [
+            { email:'admin@sentra.ai',   password:'Sentra@2024',   name:'Admin User',     role:'Administrator' },
+            { email:'demo@sentra.ai',    password:'Demo@1234',     name:'Demo User',       role:'Analyst' },
+            { email:'rumaisa@sentra.ai', password:'MyPassword123', name:'Rumaisa Fatima',  role:'Procurement Manager' },
+            { email:'analyst@sentra.ai', password:'Analyst@2024',  name:'Analyst User',    role:'Supply Chain Analyst' },
+          ];
+          const allUsers = [...builtIn, ...users];
+
+          const found = allUsers.find(u => u.email.toLowerCase() === this.email.toLowerCase() && u.password === this.password);
+
+          if (found) {
+            const session = {
+              email: found.email,
+              name:  found.name,
+              role:  found.role,
+              initials: found.name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2),
+              loggedAt: Date.now()
+            };
+            if (this.remember) {
+              localStorage.setItem('sentra_auth', JSON.stringify(session));
+            } else {
+              sessionStorage.setItem('sentra_auth', JSON.stringify(session));
+            }
+            window.location.replace('index.html');
+          } else {
+            this.error = 'Invalid email or password. Please try again.';
+            this.loading = false;
+            this.$nextTick(() => lucide.createIcons());
+          }
+        }
+      }
+    }
+  </script>
+</body>
+</html>

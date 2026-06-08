@@ -1,0 +1,8 @@
+.DS_Store
+*.DS_Store
+backend/__pycache__/
+backend/.env
+*.pyc
+*.pyo
+node_modules/
+.env

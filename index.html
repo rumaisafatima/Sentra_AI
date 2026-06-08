@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SENTRA AI — Command Center</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            s900: '#0a0a0f', s800: '#12121c', s700: '#0f0f18',
+            s600: '#2a2a3d', s500: '#1a1a2e', accent: '#6366f1'
+          }
+        }
+      }
+    }
+  </script>
+  <script src="auth.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+  <style>
+    body { background-color: #0a0a0f; }
+    .pulse-green { animation: pulse-g 2s infinite; }
+    @keyframes pulse-g { 0%,100%{opacity:1} 50%{opacity:.4} }
+    .card { background:#12121c; border:1px solid #2a2a3d; border-radius:0.75rem; }
+    .savings-num { font-size:2.5rem; font-weight:800; color:#10b981; line-height:1; }
+    .risk-badge-critical { background:rgba(244,63,94,.15); color:#fb7185; border:1px solid rgba(244,63,94,.4); }
+    .risk-badge-high     { background:rgba(245,158,11,.15); color:#fbbf24; border:1px solid rgba(245,158,11,.4); }
+    .risk-badge-low      { background:rgba(16,185,129,.15); color:#34d399; border:1px solid rgba(16,185,129,.4); }
+    ::-webkit-scrollbar{width:4px} ::-webkit-scrollbar-track{background:#12121c} ::-webkit-scrollbar-thumb{background:#2a2a3d;border-radius:2px}
+
+    /* ── MAP ANIMATIONS ── */
+    @keyframes map-glow-critical { 0%,100%{opacity:.25} 50%{opacity:.06} }
+    @keyframes map-glow-high     { 0%,100%{opacity:.18} 50%{opacity:.04} }
+    @keyframes map-glow-medium   { 0%,100%{opacity:.12} 50%{opacity:.03} }
+    .map-glow-critical { animation: map-glow-critical 1.6s infinite; }
+    .map-glow-high     { animation: map-glow-high 2.4s infinite; }
+    .map-glow-medium   { animation: map-glow-medium 3s infinite; }
+    .map-dot { cursor: pointer; transition: opacity .2s; }
+    .map-dot:hover { opacity: .75 !important; }
+
+    /* ── SCENARIO SIMULATOR ── */
+    .scenario-card { background:#0f0f18; border:1px solid #2a2a3d; border-radius:.625rem; cursor:pointer; transition: border-color .15s, background .15s; }
+    .scenario-card:hover { border-color: #1a1a2e; }
+    .scenario-card.active-red    { border-color:rgba(244,63,94,.6)!important; background:rgba(244,63,94,.07)!important; }
+    .scenario-card.active-amber  { border-color:rgba(245,158,11,.6)!important; background:rgba(245,158,11,.07)!important; }
+    input[type=range] { -webkit-appearance:none; height:4px; border-radius:2px; background:#2a2a3d; outline:none; }
+    input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:14px; height:14px; border-radius:50%; background:#6366f1; cursor:pointer; }
+
+    /* ── SEARCH ── */
+    .search-dropdown { background:#12121c; border:1px solid #2a2a3d; border-radius:.75rem; box-shadow:0 8px 32px rgba(0,0,0,.6); }
+    .search-result-row { transition: background .12s; cursor:pointer; }
+    .search-result-row:hover { background:#0f0f18; }
+    .search-highlight { color:#a5b4fc; font-weight:700; }
+    @keyframes dropIn { from{opacity:0;transform:translateY(-6px)} to{opacity:1;transform:translateY(0)} }
+    .drop-in { animation: dropIn .18s ease-out; }
+    @keyframes drawerIn  { from{transform:translateX(100%)} to{transform:translateX(0)} }
+    @keyframes drawerOut { from{transform:translateX(0)}    to{transform:translateX(100%)} }
+    .drawer-panel { animation: drawerIn .25s ease-out forwards; }
+    .alert-unread { border-left: 3px solid; }
+    .alert-unread.c-red    { border-left-color:#f43f5e; background:rgba(244,63,94,.04); }
+    .alert-unread.c-blue   { border-left-color:#6366f1; background:rgba(99,102,241,.04); }
+    .alert-unread.c-amber  { border-left-color:#f59e0b; background:rgba(245,158,11,.04); }
+    .alert-unread.c-green  { border-left-color:#10b981; background:rgba(16,185,129,.04); }
+    .alert-unread.c-purple { border-left-color:#8b5cf6; background:rgba(139,92,246,.04); }
+  </style>
+</head>
+<body class="text-gray-100 min-h-screen flex">
+
+<!-- ═══════════════════════════════ SIDEBAR ═══════════════════════════════ -->
+<aside class="w-60 flex-shrink-0 flex flex-col min-h-screen fixed left-0 top-0 z-50" style="background:#0a0a0f;border-right:1px solid #2a2a3d">
+  <div class="p-5 border-b" style="border-color:#2a2a3d">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg flex items-center justify-center" style="background:rgba(99,102,241,.2);border:1px solid rgba(99,102,241,.4)">
+        <i data-lucide="shield" style="width:18px;height:18px;color:#6366f1"></i>
+      </div>
+      <div>
+        <div class="font-bold text-white text-base tracking-widest">SENTRA</div>
+        <div class="text-xs text-gray-500">Supply Chain AI</div>
+      </div>
+    </div>
+  </div>
+  <nav class="flex-1 p-3 space-y-1">
+    <a href="index.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-white text-sm font-medium" style="background:rgba(99,102,241,.12);border-left:3px solid #6366f1">
+      <i data-lucide="layout-dashboard" style="width:16px;height:16px;color:#6366f1"></i> Command Center
+    </a>
+    <a href="suppliers.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors">
+      <i data-lucide="building-2" style="width:16px;height:16px"></i> Supplier Hub
+    </a>
+    <a href="agent.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors">
+      <i data-lucide="bot" style="width:16px;height:16px"></i> Agent Console
+    </a>
+    <a href="playbook.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors">
+      <i data-lucide="shield-alert" style="width:16px;height:16px"></i> Disruption Playbook
+    </a>
+    <a href="chat.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors">
+      <i data-lucide="message-circle" style="width:16px;height:16px"></i> Procurement Chat
+    </a>
+    <a href="timeline.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors">
+      <i data-lucide="gantt-chart" style="width:16px;height:16px"></i> Risk Timeline
+    </a>
+  </nav>
+  <div class="p-4 border-t" style="border-color:#2a2a3d">
+    <div class="flex items-center gap-2 mb-2">
+      <span class="w-2 h-2 rounded-full bg-green-400 pulse-green"></span>
+      <span class="text-xs text-gray-400">6 Agents Active</span>
+    </div>
+    <div class="text-xs text-gray-600">v1.0.0 · Demo Mode</div>
+  </div>
+</aside>
+
+<!-- ═══════════════════════════════ MAIN ═══════════════════════════════════ -->
+<div class="ml-60 flex-1 flex flex-col min-h-screen" x-data="dashboard()" x-init="init()">
+
+  <!-- Header -->
+  <header class="px-8 py-4 flex items-center justify-between border-b sticky top-0 z-40" style="background:#0a0a0f;border-color:#2a2a3d">
+    <div>
+      <h1 class="text-xl font-bold text-white">Command Center</h1>
+      <p class="text-xs text-gray-500">Last updated: <span x-text="time" class="text-gray-400"></span></p>
+    </div>
+    <div class="flex items-center gap-4">
+      <div class="relative" x-data="globalSearch()" x-init="initSearch()">
+        <!-- Input -->
+        <div class="relative">
+          <span class="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style="color:#374151">
+            <i data-lucide="search" style="width:13px;height:13px"></i>
+          </span>
+          <input x-model="query"
+                 @input="onInput()"
+                 @keydown.escape="close()"
+                 @keydown.arrow-down.prevent="moveDown()"
+                 @keydown.arrow-up.prevent="moveUp()"
+                 @keydown.enter.prevent="selectActive()"
+                 @focus="onInput()"
+                 @click.stop
+                 type="text"
+                 placeholder="Search suppliers, risks, SKUs…"
+                 class="text-sm text-gray-300 placeholder-gray-600 rounded-lg pl-8 pr-8 py-2 w-64 focus:outline-none border transition-all"
+                 :class="open ? 'border-indigo-500/60 w-72' : ''"
+                 style="background:#0f0f18;border-color:#2a2a3d" />
+          <button x-show="query" @click="clear()" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300">
+            <i data-lucide="x" style="width:12px;height:12px"></i>
+          </button>
+        </div>
+
+        <!-- Dropdown -->
+        <div x-show="open" @click.outside="close()"
+             class="search-dropdown drop-in absolute right-0 top-11 w-96 z-50 overflow-hidden"
+             style="display:none">
+
+          <!-- No results -->
+          <div x-show="results.length === 0 && query.length >= 1" class="px-4 py-5 text-center">
+            <p class="text-sm text-gray-500">No results for "<span class="text-gray-300" x-text="query"></span>"</p>
+            <p class="text-xs text-gray-600 mt-1">Try: supplier name, country, risk type, or SKU</p>
+          </div>
+
+          <!-- Empty / hint state -->
+          <div x-show="query.length === 0" class="px-4 py-3">
+            <p class="text-xs text-gray-600 uppercase tracking-wider mb-2 font-semibold">Quick Search</p>
+            <div class="flex flex-wrap gap-1.5">
+              <template x-for="hint in hints" :key="hint">
+                <button @click="query=hint;onInput()" class="text-xs px-2 py-1 rounded-full text-gray-400 hover:text-indigo-400 transition-colors" style="background:#0f0f18;border:1px solid #2a2a3d" x-text="hint"></button>
+              </template>
+            </div>
+          </div>
+
+          <!-- Results grouped by type -->
+          <template x-if="results.length > 0">
+            <div class="py-1 max-h-80 overflow-y-auto">
+              <template x-for="(group, gi) in grouped" :key="gi">
+                <div>
+                  <p class="px-4 py-1.5 text-xs font-semibold uppercase tracking-wider" style="color:#4b5563;background:#0a0a0f" x-text="group.label"></p>
+                  <template x-for="(r, ri) in group.items" :key="r.id">
+                    <div class="search-result-row px-4 py-2.5 flex items-center gap-3"
+                         :class="activeIndex === r._idx ? 'bg-s700' : ''"
+                         @click="selectResult(r)">
+                      <!-- Icon -->
+                      <div class="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
+                           :style="r.type==='supplier' ? (r.risk>=65 ? 'background:rgba(244,63,94,.15)' : r.risk>=40 ? 'background:rgba(245,158,11,.15)' : 'background:rgba(16,185,129,.15)') : r.type==='risk' ? 'background:rgba(244,63,94,.12)' : r.type==='sku' ? 'background:rgba(99,102,241,.12)' : 'background:rgba(139,92,246,.12)'">
+                        <i :data-lucide="r.icon" style="width:13px;height:13px"
+                           :style="r.type==='supplier' ? (r.risk>=65 ? 'color:#fb7185' : r.risk>=40 ? 'color:#fbbf24' : 'color:#34d399') : r.type==='risk' ? 'color:#fb7185' : r.type==='sku' ? 'color:#a5b4fc' : 'color:#a78bfa'"></i>
+                      </div>
+                      <!-- Text -->
+                      <div class="flex-1 min-w-0">
+                        <p class="text-xs font-semibold text-white truncate" x-html="highlight(r.title, query)"></p>
+                        <p class="text-xs text-gray-500 truncate" x-text="r.sub"></p>
+                      </div>
+                      <!-- Badge -->
+                      <span class="text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0"
+                            :style="r.badge.style" x-text="r.badge.text"></span>
+                    </div>
+                  </template>
+                </div>
+              </template>
+            </div>
+          </template>
+
+          <!-- Footer -->
+          <div x-show="results.length > 0" class="px-4 py-2 border-t text-xs text-gray-600 flex items-center justify-between" style="border-color:#2a2a3d">
+            <span>↑↓ navigate · Enter select · Esc close</span>
+            <span x-text="results.length + ' result' + (results.length!==1?'s':'')"></span>
+          </div>
+        </div>
+      </div>
+      <!-- ── BELL ICON — wired to alert store ── -->
+      <div class="relative cursor-pointer" @click.stop="$store.alerts.open = !$store.alerts.open">
+        <i data-lucide="bell" style="width:18px;height:18px;color:#9ca3af"></i>
+        <span x-show="$store.alerts.unreadCount > 0"
+              x-text="$store.alerts.unreadCount"
+              class="absolute -top-1 -right-1 bg-indigo-600 text-white text-xs rounded-full w-4 h-4 flex items-center justify-center font-bold"></span>
+      </div>
+      <!-- User avatar + logout -->
+      <div class="flex items-center gap-2" x-data="{open:false}">
+        <div class="relative">
+          <button @click="open=!open"
+                  class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white hover:opacity-90 transition-opacity"
+                  style="background:#4f46e5"
+                  x-text="(window.SENTRA_SESSION && window.SENTRA_SESSION.initials) || 'MM'"></button>
+          <!-- dropdown -->
+          <div x-show="open" @click.outside="open=false" x-cloak
+               class="absolute right-0 top-10 w-52 rounded-xl shadow-xl z-50 py-1"
+               style="background:#12121c;border:1px solid #2a2a3d"
+               x-transition:enter="transition ease-out duration-150"
+               x-transition:enter-start="opacity-0 scale-95"
+               x-transition:enter-end="opacity-100 scale-100">
+            <div class="px-4 py-3 border-b" style="border-color:#2a2a3d">
+              <p class="text-xs font-semibold text-white" x-text="(window.SENTRA_SESSION && window.SENTRA_SESSION.name) || 'User'"></p>
+              <p class="text-xs text-gray-500 truncate" x-text="(window.SENTRA_SESSION && window.SENTRA_SESSION.email) || ''"></p>
+              <span class="text-xs px-1.5 py-0.5 rounded mt-1 inline-block" style="background:rgba(99,102,241,.15);color:#a5b4fc;border:1px solid rgba(99,102,241,.3)"
+                    x-text="(window.SENTRA_SESSION && window.SENTRA_SESSION.role) || ''"></span>
+            </div>
+            <button @click="sentraLogout()" class="w-full text-left px-4 py-2.5 text-xs text-red-400 hover:bg-red-500/10 transition-colors flex items-center gap-2">
+              <i data-lucide="log-out" style="width:13px;height:13px"></i> Sign Out
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Page content -->
+  <main class="flex-1 p-8 space-y-6">
+
+    <!-- ROW 1: Health Score + Cost Savings + Pending Approvals -->
+    <div class="grid grid-cols-12 gap-6">
+
+      <!-- Health Score Card -->
+      <div class="col-span-4 card p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-wider">Supply Chain Health</h2>
+          <span class="text-xs px-2 py-1 rounded-full risk-badge-high font-medium">⚠ MODERATE RISK</span>
+        </div>
+        <div class="flex items-center gap-6">
+          <div class="relative flex-shrink-0">
+            <canvas id="healthChart" width="140" height="140"></canvas>
+          </div>
+          <div class="space-y-3 flex-1">
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-gray-400">Supplier Health</span><span class="text-white font-medium">81</span>
+              </div>
+              <div class="h-1.5 rounded-full" style="background:#2a2a3d">
+                <div class="h-1.5 rounded-full bg-green-500" style="width:81%"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-gray-400">Inventory Health</span><span class="text-white font-medium">68</span>
+              </div>
+              <div class="h-1.5 rounded-full" style="background:#2a2a3d">
+                <div class="h-1.5 rounded-full bg-amber-500" style="width:68%"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-gray-400">Logistics Health</span><span class="text-white font-medium">71</span>
+              </div>
+              <div class="h-1.5 rounded-full" style="background:#2a2a3d">
+                <div class="h-1.5 rounded-full bg-amber-500" style="width:71%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cost Savings Card -->
+      <div class="col-span-4 card p-6">
+        <div class="flex items-start justify-between mb-3">
+          <div>
+            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Disruption Costs Avoided</p>
+            <p class="text-xs text-gray-600">This year · All agents combined</p>
+          </div>
+          <div class="w-10 h-10 rounded-lg flex items-center justify-center" style="background:rgba(16,185,129,.15);border:1px solid rgba(16,185,129,.3)">
+            <i data-lucide="trending-up" style="width:20px;height:20px;color:#10b981"></i>
+          </div>
+        </div>
+        <div id="savingsCounter" class="savings-num mb-2">$0</div>
+        <div class="flex items-center gap-2 mb-3">
+          <span class="text-xs px-2 py-0.5 rounded-full font-medium" style="background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.3)">↑ +$340K this week</span>
+        </div>
+        <p class="text-xs text-gray-600">Last: Prevented $340K Tier-1 Supplier delay · 4 days ago</p>
+      </div>
+
+      <!-- Pending Approvals -->
+      <div class="col-span-4 card p-6" x-data="approvals()">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-wider">Pending Approvals</h2>
+          <span x-show="!allApproved" class="text-xs px-2 py-1 rounded-full font-medium" style="background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.3)" x-text="pendingCount + ' awaiting'"></span>
+          <span x-show="allApproved" class="text-xs px-2 py-1 rounded-full font-medium" style="background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.3)">✓ All approved</span>
+        </div>
+        <div class="space-y-3">
+          <template x-for="(item, i) in items" :key="i">
+            <div class="rounded-lg p-3 text-xs" :style="item.approved ? 'background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.25)' : 'background:#0f0f18;border:1px solid #2a2a3d'">
+              <p class="text-gray-300 mb-2" x-text="item.desc"></p>
+              <div x-show="!item.approved" class="flex gap-2">
+                <button @click="approve(i)" class="px-3 py-1 rounded text-xs font-medium text-white" style="background:#16a34a">Approve</button>
+                <button class="px-3 py-1 rounded text-xs font-medium text-gray-400 border" style="border-color:#2a2a3d">Reject</button>
+              </div>
+              <div x-show="item.approved" class="text-green-400 font-medium">✓ Approved — Agent executing</div>
+            </div>
+          </template>
+        </div>
+      </div>
+    </div>
+
+    <!-- ROW 2: Risk Predictions + Inventory Health -->
+    <div class="grid grid-cols-12 gap-6">
+
+      <!-- Top Risk Predictions -->
+      <div class="col-span-8">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-wider">Top Risk Predictions</h2>
+          <span class="text-xs text-gray-600">Powered by Sentinel Agent · Updated every 4 hrs</span>
+        </div>
+        <div class="grid grid-cols-3 gap-4">
+          <div class="card overflow-hidden">
+            <div class="px-4 py-2 flex items-center gap-2" style="background:rgba(244,63,94,.12);border-bottom:1px solid rgba(244,63,94,.25)">
+              <i data-lucide="alert-triangle" style="width:13px;height:13px;color:#fb7185"></i>
+              <span class="text-xs font-bold text-red-400">CRITICAL RISK</span>
+            </div>
+            <div class="p-4 space-y-3">
+              <div>
+                <p class="font-semibold text-white text-sm">Pacific Freight Co</p>
+                <p class="text-xs text-gray-500">🇸🇬 Singapore · Logistics</p>
+              </div>
+              <p class="text-xs text-gray-400">Port Congestion — PSA Terminal</p>
+              <span class="text-xs px-2 py-0.5 rounded-full font-bold risk-badge-critical">78% Probability</span>
+              <div class="space-y-1">
+                <div class="flex items-center gap-1.5 text-xs text-gray-500"><i data-lucide="calendar" style="width:11px;height:11px"></i> Impact: 14–21 days</div>
+                <div class="flex items-center gap-1.5 text-xs font-semibold text-red-400"><i data-lucide="dollar-sign" style="width:11px;height:11px"></i> Est. $340,000 exposure</div>
+              </div>
+              <a href="playbook.html" class="block w-full text-center text-xs py-2 rounded-lg font-medium" style="background:rgba(244,63,94,.15);color:#fb7185;border:1px solid rgba(244,63,94,.3)">View Playbook →</a>
+            </div>
+          </div>
+          <div class="card overflow-hidden">
+            <div class="px-4 py-2 flex items-center gap-2" style="background:rgba(245,158,11,.12);border-bottom:1px solid rgba(245,158,11,.25)">
+              <i data-lucide="trending-down" style="width:13px;height:13px;color:#fbbf24"></i>
+              <span class="text-xs font-bold text-amber-400">HIGH RISK</span>
+            </div>
+            <div class="p-4 space-y-3">
+              <div>
+                <p class="font-semibold text-white text-sm">Fujikura Corp</p>
+                <p class="text-xs text-gray-500">🇯🇵 Japan · Electronics</p>
+              </div>
+              <p class="text-xs text-gray-400">Financial Stress — Revenue −18% YoY</p>
+              <span class="text-xs px-2 py-0.5 rounded-full font-bold risk-badge-high">64% Probability</span>
+              <div class="space-y-1">
+                <div class="flex items-center gap-1.5 text-xs text-gray-500"><i data-lucide="calendar" style="width:11px;height:11px"></i> Impact: 30–45 days</div>
+                <div class="flex items-center gap-1.5 text-xs font-semibold text-amber-400"><i data-lucide="dollar-sign" style="width:11px;height:11px"></i> Est. $210,000 exposure</div>
+              </div>
+              <a href="playbook.html" class="block w-full text-center text-xs py-2 rounded-lg font-medium" style="background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.3)">View Playbook →</a>
+            </div>
+          </div>
+          <div class="card overflow-hidden">
+            <div class="px-4 py-2 flex items-center gap-2" style="background:rgba(245,158,11,.12);border-bottom:1px solid rgba(245,158,11,.25)">
+              <i data-lucide="globe" style="width:13px;height:13px;color:#fbbf24"></i>
+              <span class="text-xs font-bold text-amber-400">HIGH RISK</span>
+            </div>
+            <div class="p-4 space-y-3">
+              <div>
+                <p class="font-semibold text-white text-sm">GlobalTex Ltd</p>
+                <p class="text-xs text-gray-500">🇧🇩 Bangladesh · Textiles</p>
+              </div>
+              <p class="text-xs text-gray-400">Geopolitical — Export Restriction Risk</p>
+              <span class="text-xs px-2 py-0.5 rounded-full font-bold risk-badge-high">51% Probability</span>
+              <div class="space-y-1">
+                <div class="flex items-center gap-1.5 text-xs text-gray-500"><i data-lucide="calendar" style="width:11px;height:11px"></i> Impact: 45–60 days</div>
+                <div class="flex items-center gap-1.5 text-xs font-semibold text-amber-400"><i data-lucide="dollar-sign" style="width:11px;height:11px"></i> Est. $125,000 exposure</div>
+              </div>
+              <a href="playbook.html" class="block w-full text-center text-xs py-2 rounded-lg font-medium" style="background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.3)">View Playbook →</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Inventory Health -->
+      <div class="col-span-4">
+        <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-3">Inventory Health</h2>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="card p-3" style="border-color:rgba(244,63,94,.4)">
+            <div class="flex items-center gap-2 mb-2"><i data-lucide="cpu" style="width:14px;height:14px;color:#fb7185"></i><span class="text-xs font-semibold text-red-400">CRITICAL</span></div>
+            <p class="text-xs font-medium text-white mb-1">Electronics</p>
+            <p class="text-xs text-gray-500">8 days remaining</p>
+            <p class="text-xs text-gray-600 mt-1">3 SKUs at risk</p>
+          </div>
+          <div class="card p-3" style="border-color:rgba(245,158,11,.4)">
+            <div class="flex items-center gap-2 mb-2"><i data-lucide="package" style="width:14px;height:14px;color:#fbbf24"></i><span class="text-xs font-semibold text-amber-400">LOW STOCK</span></div>
+            <p class="text-xs font-medium text-white mb-1">Packaging</p>
+            <p class="text-xs text-gray-500">14 days remaining</p>
+            <p class="text-xs text-gray-600 mt-1">On watch</p>
+          </div>
+          <div class="card p-3" style="border-color:rgba(16,185,129,.3)">
+            <div class="flex items-center gap-2 mb-2"><i data-lucide="layers" style="width:14px;height:14px;color:#34d399"></i><span class="text-xs font-semibold text-green-400">HEALTHY</span></div>
+            <p class="text-xs font-medium text-white mb-1">Raw Aluminum</p>
+            <p class="text-xs text-gray-500">42 days remaining</p>
+            <p class="text-xs text-gray-600 mt-1">No action needed</p>
+          </div>
+          <div class="card p-3" style="border-color:rgba(16,185,129,.3)">
+            <div class="flex items-center gap-2 mb-2"><i data-lucide="flask-conical" style="width:14px;height:14px;color:#34d399"></i><span class="text-xs font-semibold text-green-400">HEALTHY</span></div>
+            <p class="text-xs font-medium text-white mb-1">Chemicals</p>
+            <p class="text-xs text-gray-500">38 days remaining</p>
+            <p class="text-xs text-gray-600 mt-1">No action needed</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════════════════
+         ROW 3: GLOBAL RISK HEAT MAP
+    ═════════════════════════════════════════════════════════════════════ -->
+    <div class="card p-6" x-data="riskMap()">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-wider">Global Supplier Risk Map</h2>
+          <p class="text-xs text-gray-600 mt-0.5">13 suppliers monitored across 13 countries · Live risk overlay</p>
+        </div>
+        <div class="flex items-center gap-5 text-xs">
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:#f43f5e"></span><span class="text-gray-400">Critical ≥65</span></span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:#f59e0b"></span><span class="text-gray-400">Medium 35–64</span></span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:#10b981"></span><span class="text-gray-400">Low &lt;35</span></span>
+        </div>
+      </div>
+
+      <!-- MAP SVG -->
+      <div class="relative rounded-xl overflow-hidden" style="background:#0a0a0f;border:1px solid #2a2a3d">
+        <svg viewBox="0 0 1000 480" style="width:100%;height:260px;display:block">
+          <!-- Ocean base -->
+          <rect width="1000" height="480" fill="#0a0a0f"/>
+          <!-- Graticule lines -->
+          <g stroke="#0d1a2e" stroke-width="0.6" opacity="0.8">
+            <line x1="0" y1="120" x2="1000" y2="120"/>
+            <line x1="0" y1="240" x2="1000" y2="240"/>
+            <line x1="0" y1="360" x2="1000" y2="360"/>
+            <line x1="200" y1="0" x2="200" y2="480"/>
+            <line x1="400" y1="0" x2="400" y2="480"/>
+            <line x1="600" y1="0" x2="600" y2="480"/>
+            <line x1="800" y1="0" x2="800" y2="480"/>
+          </g>
+          <!-- ── CONTINENT BLOBS (simplified) ── -->
+          <!-- North America -->
+          <path d="M 60,100 L 80,85 L 120,80 L 160,82 L 210,88 L 235,110 L 245,140 L 240,170 L 230,200 L 215,230 L 200,255 L 185,270 L 165,278 L 145,270 L 120,275 L 105,260 L 90,240 L 72,220 L 58,195 L 52,165 L 55,135 Z" fill="#0c1a30" stroke="#162035" stroke-width="0.8"/>
+          <!-- Central America / Caribbean nub -->
+          <path d="M 185,270 L 210,268 L 220,278 L 215,292 L 200,295 L 188,285 Z" fill="#0c1a30" stroke="#162035" stroke-width="0.8"/>
+          <!-- South America -->
+          <path d="M 175,295 L 220,290 L 248,300 L 262,330 L 265,365 L 255,400 L 238,430 L 215,448 L 190,445 L 168,428 L 155,400 L 152,365 L 158,330 L 165,310 Z" fill="#0c1a30" stroke="#162035" stroke-width="0.8"/>
+          <!-- Europe -->
+          <path d="M 430,85 L 470,80 L 510,78 L 545,85 L 560,100 L 558,120 L 545,135 L 525,148 L 498,155 L 470,150 L 450,140 L 435,125 L 428,108 Z" fill="#0c1a30" stroke="#162035" stroke-width="0.8"/>
+          <!-- Scandinavia bump -->
+          <path d="M 480,78 L 495,55 L 510,50 L 525,60 L 520,80 L 505,82 Z" fill="#0c1a30" stroke="#162035" stroke-width="0.8"/>
+          <!-- Africa -->
+          <path d="M 440,160 L 475,155 L 520,158 L 550,172 L 562,195 L 558,230 L 548,265 L 535,300 L 520,340 L 505,375 L 488,395 L 470,398 L 452,385 L 438,355 L 428,315 L 422,275 L 420,235 L 425,200 L 432,178 Z" fill="#0c1a30" stroke="#162035" stroke-width="0.8"/>
+          <!-- Middle East bump -->
+          <path d="M 558,155 L 590,150 L 615,160 L 618,180 L 600,190 L 575,185 L 558,175 Z" fill="#0c1a30" stroke="#162035" stroke-width="0.8"/>
+          <!-- Asia (large) -->
+          <path d="M 555,78 L 610,68 L 680,62 L 755,65 L 820,70 L 870,80 L 895,100 L 900,125 L 890,155 L 870,178 L 845,195 L 810,208 L 775,218 L 740,228 L 700,232 L 660,228 L 625,218 L 590,205 L 565,188 L 548,168 L 540,148 L 542,118 L 548,98 Z" fill="#0c1a30" stroke="#162035" stroke-width="0.8"/>
+          <!-- Indian subcontinent -->
+          <path d="M 640,210 L 680,215 L 705,240 L 710,268 L 698,292 L 678,305 L 656,300 L 638,280 L 632,255 L 635,230 Z" fill="#0c1a30" stroke="#162035" stroke-width="0.8"/>
+          <!-- SE Asia peninsula -->
+          <path d="M 735,215 L 760,220 L 775,245 L 768,275 L 748,285 L 730,272 L 722,248 L 728,230 Z" fill="#0c1a30" stroke="#162035" stroke-width="0.8"/>
+          <!-- Australia -->
+          <path d="M 768,320 L 820,315 L 862,320 L 885,340 L 890,368 L 878,395 L 855,410 L 820,415 L 788,408 L 765,388 L 758,360 L 760,338 Z" fill="#0c1a30" stroke="#162035" stroke-width="0.8"/>
+          <!-- Japan islands -->
+          <path d="M 840,148 L 860,142 L 875,148 L 872,162 L 855,168 L 840,162 Z" fill="#0c1a30" stroke="#162035" stroke-width="0.8"/>
+
+          <!-- ── SUPPLIER RISK DOTS ──
+               coords: [cx, cy, rxGlow, ryGlow, rxDot, ryDot, fill, glowClass, name, country, score, level]
+          -->
+
+          <!-- Singapore — CRITICAL (score 77) -->
+          <ellipse cx="798" cy="258" rx="34" ry="22" fill="#f43f5e" opacity="0.18" class="map-glow-critical"/>
+          <ellipse cx="798" cy="258" rx="20" ry="13" fill="#f43f5e" opacity="0.88" class="map-dot"
+            @mouseenter="showTip($event,'Pacific Freight Co','Singapore',77,'CRITICAL')"
+            @mouseleave="tip.show=false"/>
+          <text x="798" y="262" text-anchor="middle" fill="white" font-size="9" font-weight="bold" pointer-events="none">SG</text>
+
+          <!-- Japan — HIGH (score 71) -->
+          <ellipse cx="855" cy="168" rx="30" ry="20" fill="#f43f5e" opacity="0.15" class="map-glow-high"/>
+          <ellipse cx="855" cy="168" rx="18" ry="12" fill="#f43f5e" opacity="0.78" class="map-dot"
+            @mouseenter="showTip($event,'Fujikura Corp','Japan',71,'HIGH')"
+            @mouseleave="tip.show=false"/>
+          <text x="855" y="172" text-anchor="middle" fill="white" font-size="9" font-weight="bold" pointer-events="none">JP</text>
+
+          <!-- Bangladesh — HIGH (score 64) -->
+          <ellipse cx="710" cy="248" rx="28" ry="18" fill="#f59e0b" opacity="0.16" class="map-glow-high"/>
+          <ellipse cx="710" cy="248" rx="17" ry="11" fill="#f59e0b" opacity="0.82" class="map-dot"
+            @mouseenter="showTip($event,'GlobalTex Ltd','Bangladesh',64,'HIGH')"
+            @mouseleave="tip.show=false"/>
+          <text x="710" y="252" text-anchor="middle" fill="white" font-size="8" font-weight="bold" pointer-events="none">BD</text>
+
+          <!-- China — MEDIUM (score 58) -->
+          <ellipse cx="768" cy="200" rx="26" ry="17" fill="#f59e0b" opacity="0.13" class="map-glow-medium"/>
+          <ellipse cx="768" cy="200" rx="16" ry="10" fill="#f59e0b" opacity="0.75" class="map-dot"
+            @mouseenter="showTip($event,'PolyPak Industries','China',58,'MEDIUM')"
+            @mouseleave="tip.show=false"/>
+          <text x="768" y="204" text-anchor="middle" fill="white" font-size="8" font-weight="bold" pointer-events="none">CN</text>
+
+          <!-- India — MEDIUM (score 55) -->
+          <ellipse cx="672" cy="268" rx="26" ry="17" fill="#f59e0b" opacity="0.12" class="map-glow-medium"/>
+          <ellipse cx="672" cy="268" rx="16" ry="10" fill="#f59e0b" opacity="0.72" class="map-dot"
+            @mouseenter="showTip($event,'NovaCast Foundry','India',55,'MEDIUM')"
+            @mouseleave="tip.show=false"/>
+          <text x="672" y="272" text-anchor="middle" fill="white" font-size="8" font-weight="bold" pointer-events="none">IN</text>
+
+          <!-- Mexico — MEDIUM (score 44) -->
+          <ellipse cx="168" cy="245" rx="25" ry="16" fill="#f59e0b" opacity="0.11" class="map-glow-medium"/>
+          <ellipse cx="168" cy="245" rx="15" ry="10" fill="#f59e0b" opacity="0.68" class="map-dot"
+            @mouseenter="showTip($event,'Apex Fasteners','Mexico',44,'MEDIUM')"
+            @mouseleave="tip.show=false"/>
+          <text x="168" y="249" text-anchor="middle" fill="white" font-size="8" font-weight="bold" pointer-events="none">MX</text>
+
+          <!-- Germany — LOW (score 31) -->
+          <ellipse cx="490" cy="118" rx="23" ry="15" fill="#10b981" opacity="0.12"/>
+          <ellipse cx="490" cy="118" rx="14" ry="9" fill="#10b981" opacity="0.72" class="map-dot"
+            @mouseenter="showTip($event,'ChemSource GmbH','Germany',31,'LOW')"
+            @mouseleave="tip.show=false"/>
+          <text x="490" y="122" text-anchor="middle" fill="white" font-size="8" font-weight="bold" pointer-events="none">DE</text>
+
+          <!-- USA — LOW (score 23) -->
+          <ellipse cx="148" cy="178" rx="23" ry="15" fill="#10b981" opacity="0.12"/>
+          <ellipse cx="148" cy="178" rx="14" ry="9" fill="#10b981" opacity="0.68" class="map-dot"
+            @mouseenter="showTip($event,'Metro Metals Inc','USA',23,'LOW')"
+            @mouseleave="tip.show=false"/>
+          <text x="148" y="182" text-anchor="middle" fill="white" font-size="8" font-weight="bold" pointer-events="none">US</text>
+
+          <!-- Pakistan — HIGH (score 68) -->
+          <ellipse cx="638" cy="225" rx="28" ry="18" fill="#f43f5e" opacity="0.14" class="map-glow-high"/>
+          <ellipse cx="638" cy="225" rx="17" ry="11" fill="#f43f5e" opacity="0.76" class="map-dot"
+            @mouseenter="showTip($event,'KarachiTex Mills','Pakistan',68,'HIGH')"
+            @mouseleave="tip.show=false"/>
+          <text x="638" y="229" text-anchor="middle" fill="white" font-size="8" font-weight="bold" pointer-events="none">PK</text>
+
+          <!-- Türkiye — MEDIUM (score 52) -->
+          <ellipse cx="560" cy="162" rx="26" ry="17" fill="#f59e0b" opacity="0.12" class="map-glow-medium"/>
+          <ellipse cx="560" cy="162" rx="16" ry="10" fill="#f59e0b" opacity="0.70" class="map-dot"
+            @mouseenter="showTip($event,'Istanbul Steel Works','Türkiye',52,'MEDIUM')"
+            @mouseleave="tip.show=false"/>
+          <text x="560" y="166" text-anchor="middle" fill="white" font-size="8" font-weight="bold" pointer-events="none">TR</text>
+
+          <!-- UAE — LOW (score 29) -->
+          <ellipse cx="612" cy="248" rx="22" ry="14" fill="#10b981" opacity="0.12"/>
+          <ellipse cx="612" cy="248" rx="13" ry="9" fill="#10b981" opacity="0.72" class="map-dot"
+            @mouseenter="showTip($event,'Gulf Logistics FZE','UAE',29,'LOW')"
+            @mouseleave="tip.show=false"/>
+          <text x="612" y="252" text-anchor="middle" fill="white" font-size="8" font-weight="bold" pointer-events="none">AE</text>
+
+          <!-- Monaco — LOW (score 18) -->
+          <ellipse cx="475" cy="155" rx="20" ry="13" fill="#10b981" opacity="0.12"/>
+          <ellipse cx="475" cy="155" rx="12" ry="8" fill="#10b981" opacity="0.68" class="map-dot"
+            @mouseenter="showTip($event,'Monaco Precision Parts','Monaco',18,'LOW')"
+            @mouseleave="tip.show=false"/>
+          <text x="475" y="159" text-anchor="middle" fill="white" font-size="8" font-weight="bold" pointer-events="none">MC</text>
+
+          <!-- Switzerland — LOW (score 15) -->
+          <ellipse cx="495" cy="148" rx="20" ry="13" fill="#10b981" opacity="0.13"/>
+          <ellipse cx="495" cy="148" rx="12" ry="8" fill="#10b981" opacity="0.70" class="map-dot"
+            @mouseenter="showTip($event,'SwissPharm AG','Switzerland',15,'LOW')"
+            @mouseleave="tip.show=false"/>
+          <text x="495" y="152" text-anchor="middle" fill="white" font-size="8" font-weight="bold" pointer-events="none">CH</text>
+        </svg>
+
+        <!-- Hover Tooltip -->
+        <div x-show="tip.show" x-cloak
+             :style="`left:${tip.x}px;top:${tip.y}px`"
+             class="absolute z-10 pointer-events-none px-3 py-2 rounded-lg text-xs shadow-xl"
+             style="background:#12121c;border:1px solid #2a2a3d;min-width:170px;transform:translate(-50%,-110%)">
+          <div class="flex items-center justify-between gap-3 mb-1">
+            <span class="font-bold text-white" x-text="tip.name"></span>
+            <span class="font-bold px-1.5 py-0.5 rounded text-xs"
+              :style="tip.score>=65 ? 'background:rgba(244,63,94,.2);color:#fb7185' : tip.score>=35 ? 'background:rgba(245,158,11,.2);color:#fbbf24' : 'background:rgba(16,185,129,.2);color:#34d399'"
+              x-text="tip.score"></span>
+          </div>
+          <p class="text-gray-400" x-text="tip.country"></p>
+          <p class="font-semibold mt-0.5"
+            :class="tip.score>=65 ? 'text-red-400' : tip.score>=35 ? 'text-amber-400' : 'text-green-400'"
+            x-text="tip.level + ' RISK'"></p>
+        </div>
+      </div>
+
+      <!-- Country list summary -->
+      <div class="flex flex-wrap gap-2 mt-3">
+        <template x-for="s in supplierDots" :key="s.name">
+          <span class="text-xs px-2 py-1 rounded-full font-medium"
+            :style="s.score>=65 ? 'background:rgba(244,63,94,.12);color:#fb7185;border:1px solid rgba(244,63,94,.3)' : s.score>=35 ? 'background:rgba(245,158,11,.12);color:#fbbf24;border:1px solid rgba(245,158,11,.3)' : 'background:rgba(16,185,129,.12);color:#34d399;border:1px solid rgba(16,185,129,.3)'"
+            x-text="s.flag + ' ' + s.name + ' · ' + s.score"></span>
+        </template>
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════════════════
+         ROW 4: WHAT-IF SCENARIO SIMULATOR
+    ═════════════════════════════════════════════════════════════════════ -->
+    <div class="card p-6" x-data="scenarioSim()" x-init="initSim()">
+      <div class="flex items-center justify-between mb-5">
+        <div>
+          <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-wider">What-If Scenario Simulator</h2>
+          <p class="text-xs text-gray-600 mt-0.5">Toggle disruption scenarios to model financial exposure and inventory risk in real time</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <span x-show="activeCount > 0" class="text-xs px-2 py-1 rounded-full font-medium"
+            :style="riskLevel.color==='red' ? 'background:rgba(244,63,94,.15);color:#fb7185;border:1px solid rgba(244,63,94,.4)' : 'background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.4)'"
+            x-text="activeCount + ' scenario' + (activeCount>1?'s':'') + ' active'"></span>
+          <button @click="resetAll()" class="text-xs px-3 py-1.5 rounded-lg text-gray-400 border hover:text-white transition-colors" style="border-color:#2a2a3d">Reset All</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-12 gap-6">
+        <!-- LEFT: Scenario Cards (7 cols) -->
+        <div class="col-span-7">
+          <div class="grid grid-cols-2 gap-3">
+            <template x-for="(sc, si) in scenarios" :key="sc.id">
+              <div @click="toggle(si)"
+                   class="scenario-card p-4 select-none"
+                   :class="sc.active ? (sc.color==='red' ? 'active-red' : 'active-amber') : ''">
+                <div class="flex items-start justify-between mb-2">
+                  <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
+                    :style="sc.active ? (sc.color==='red' ? 'background:rgba(244,63,94,.2);border:1px solid rgba(244,63,94,.4)' : 'background:rgba(245,158,11,.2);border:1px solid rgba(245,158,11,.4)') : 'background:#2a2a3d;border:1px solid #1a1a2e'">
+                    <i :data-lucide="sc.icon" style="width:14px;height:14px"
+                      :style="sc.active ? (sc.color==='red' ? 'color:#fb7185' : 'color:#fbbf24') : 'color:#4b5563'"></i>
+                  </div>
+                  <div class="w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0 mt-0.5"
+                    :style="sc.active ? (sc.color==='red' ? 'border-color:#f43f5e;background:#f43f5e' : 'border-color:#f59e0b;background:#f59e0b') : 'border-color:#374151'">
+                    <span x-show="sc.active" style="color:white;font-size:9px;line-height:1">✓</span>
+                  </div>
+                </div>
+                <p class="text-xs font-semibold text-white mb-0.5 leading-snug" x-text="sc.label"></p>
+                <p class="text-xs text-gray-500 mb-2 leading-snug" x-text="sc.description"></p>
+                <div class="flex items-center justify-between text-xs">
+                  <span class="text-gray-600" x-text="sc.skusAffected + ' SKUs'"></span>
+                  <span :class="sc.color==='red' ? 'text-red-400' : 'text-amber-400'" class="font-medium"
+                    x-text="'$' + (sc.baseExposure/1000).toFixed(0) + 'K'"></span>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <!-- RIGHT: Impact Panel (5 cols) -->
+        <div class="col-span-5 space-y-4">
+
+          <!-- No scenarios state -->
+          <div x-show="activeCount === 0" class="rounded-xl p-6 text-center" style="background:#0f0f18;border:1px solid #2a2a3d;min-height:200px;display:flex;flex-direction:column;align-items:center;justify-content:center">
+            <div class="w-12 h-12 rounded-xl flex items-center justify-center mb-3" style="background:#2a2a3d">
+              <i data-lucide="sliders" style="width:22px;height:22px;color:#374151"></i>
+            </div>
+            <p class="text-sm text-gray-500 font-medium">No scenarios active</p>
+            <p class="text-xs text-gray-600 mt-1">Toggle scenarios on the left to model disruption impact</p>
+          </div>
+
+          <!-- Active results -->
+          <div x-show="activeCount > 0" class="space-y-4">
+            <!-- Exposure -->
+            <div class="rounded-xl p-4" style="background:#0f0f18;border:1px solid #2a2a3d">
+              <p class="text-xs text-gray-500 uppercase tracking-wider mb-1">Total Financial Exposure</p>
+              <p class="text-3xl font-black"
+                :class="riskLevel.color==='red' ? 'text-red-400' : 'text-amber-400'"
+                x-text="'$' + totalExposure.toLocaleString()"></p>
+              <div class="flex items-center gap-3 mt-2 text-xs text-gray-500">
+                <span x-text="totalSKUs + ' SKUs at risk'"></span>
+                <span class="px-2 py-0.5 rounded-full font-bold"
+                  :style="riskLevel.color==='red' ? 'background:rgba(244,63,94,.15);color:#fb7185;border:1px solid rgba(244,63,94,.4)' : 'background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.4)'"
+                  x-text="riskLevel.label"></span>
+              </div>
+            </div>
+
+            <!-- Inventory Runout -->
+            <div class="rounded-xl p-4" style="background:#0f0f18;border:1px solid #2a2a3d">
+              <p class="text-xs text-gray-500 uppercase tracking-wider mb-1">Inventory Runout Projection</p>
+              <template x-if="inventoryRunout !== null && inventoryRunout <= 0">
+                <p class="text-lg font-bold text-red-400">⚠ STOCKOUT RISK</p>
+              </template>
+              <template x-if="inventoryRunout !== null && inventoryRunout > 0">
+                <p class="text-lg font-bold text-amber-400" x-text="inventoryRunout + ' days buffer remaining'"></p>
+              </template>
+              <p class="text-xs text-gray-600 mt-1" x-text="'Safety stock: ' + safetyStock + ' days vs worst-case duration: ' + Math.round(worstDuration) + ' days'"></p>
+            </div>
+
+            <!-- Sliders -->
+            <div class="rounded-xl p-4 space-y-4" style="background:#0f0f18;border:1px solid #2a2a3d">
+              <div>
+                <div class="flex justify-between text-xs text-gray-400 mb-2">
+                  <span>Duration Multiplier</span>
+                  <span class="text-white font-semibold" x-text="durationMult.toFixed(1) + 'x'"></span>
+                </div>
+                <input type="range" x-model.number="durationMult" min="0.5" max="3" step="0.1" class="w-full"/>
+                <div class="flex justify-between text-xs text-gray-600 mt-1"><span>0.5x shorter</span><span>3x longer</span></div>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs text-gray-400 mb-2">
+                  <span>Safety Stock Buffer</span>
+                  <span class="text-white font-semibold" x-text="safetyStock + ' days'"></span>
+                </div>
+                <input type="range" x-model.number="safetyStock" min="0" max="60" step="1" class="w-full"/>
+                <div class="flex justify-between text-xs text-gray-600 mt-1"><span>0 days</span><span>60 days</span></div>
+              </div>
+            </div>
+
+            <!-- Breakdown chart -->
+            <div class="rounded-xl p-4" style="background:#0f0f18;border:1px solid #2a2a3d">
+              <p class="text-xs text-gray-500 uppercase tracking-wider mb-3">Exposure Breakdown</p>
+              <canvas id="scenarioChart" height="90"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ROW 5: Agent Feed -->
+    <div class="card p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-wider">Live Agent Activity</h2>
+        <div class="flex items-center gap-2 text-xs text-gray-500">
+          <span class="w-2 h-2 rounded-full bg-green-400 pulse-green"></span>
+          Live · refreshes automatically
+        </div>
+      </div>
+      <div class="space-y-2" x-ref="feedList">
+        <template x-for="(entry, idx) in feed.slice(0,7)" :key="idx">
+          <div class="flex items-start gap-3 py-2.5 border-b text-xs" style="border-color:#0f0f18">
+            <div class="w-7 h-7 rounded flex items-center justify-center flex-shrink-0 mt-0.5"
+              :style="entry.color==='red' ? 'background:rgba(244,63,94,.15)' : entry.color==='blue' ? 'background:rgba(99,102,241,.15)' : entry.color==='green' ? 'background:rgba(16,185,129,.15)' : entry.color==='purple' ? 'background:rgba(139,92,246,.15)' : 'background:rgba(245,158,11,.15)'">
+              <i :data-lucide="entry.icon" style="width:13px;height:13px"
+                :style="entry.color==='red' ? 'color:#fb7185' : entry.color==='blue' ? 'color:#a5b4fc' : entry.color==='green' ? 'color:#34d399' : entry.color==='purple' ? 'color:#a78bfa' : 'color:#fbbf24'"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+              <span class="font-semibold text-white" x-text="entry.agent"></span>
+              <span class="text-gray-400 ml-1" x-text="'— ' + entry.action"></span>
+            </div>
+            <span class="text-gray-600 flex-shrink-0" x-text="entry.time"></span>
+          </div>
+        </template>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════════════════
+     ALERT DRAWER — slide-in panel from the right
+═══════════════════════════════════════════════════════════════════════════ -->
+
+<!-- Backdrop -->
+<div x-data x-show="$store.alerts.open"
+     @click="$store.alerts.open = false"
+     class="fixed inset-0 z-50"
+     style="background:rgba(0,0,0,.55);display:none"
+     x-transition:enter="transition-opacity duration-200"
+     x-transition:enter-start="opacity-0"
+     x-transition:enter-end="opacity-100"
+     x-transition:leave="transition-opacity duration-150"
+     x-transition:leave-start="opacity-100"
+     x-transition:leave-end="opacity-0">
+</div>
+
+<!-- Drawer Panel -->
+<div x-data x-show="$store.alerts.open"
+     @click.stop
+     class="drawer-panel fixed right-0 top-0 h-full z-50 flex flex-col"
+     style="width:400px;background:#0a0a0f;border-left:1px solid #2a2a3d;display:none"
+     x-transition:enter="transition-transform duration-250"
+     x-transition:enter-start="translate-x-full"
+     x-transition:enter-end="translate-x-0"
+     x-transition:leave="transition-transform duration-200"
+     x-transition:leave-start="translate-x-0"
+     x-transition:leave-end="translate-x-full">
+
+  <!-- Drawer Header -->
+  <div class="px-5 py-4 border-b flex items-center justify-between flex-shrink-0" style="border-color:#2a2a3d">
+    <div class="flex items-center gap-2">
+      <i data-lucide="bell" style="width:16px;height:16px;color:#9ca3af"></i>
+      <h2 class="font-bold text-white text-base">Notifications</h2>
+      <span x-show="$store.alerts.unreadCount > 0"
+            x-text="$store.alerts.unreadCount"
+            class="bg-indigo-600 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold"></span>
+    </div>
+    <div class="flex items-center gap-3">
+      <button @click="$store.alerts.markAllRead()"
+              class="text-xs text-indigo-400 hover:text-indigo-300 transition-colors">Mark all read</button>
+      <button @click="$store.alerts.open = false" class="text-gray-500 hover:text-white transition-colors">
+        <i data-lucide="x" style="width:18px;height:18px"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Filter Tabs -->
+  <div class="px-5 pt-3 pb-0 flex gap-1 flex-shrink-0 border-b" style="border-color:#2a2a3d">
+    <template x-for="tab in ['all','critical','agent','approval']" :key="tab">
+      <button @click="$store.alerts.activeTab = tab"
+              class="px-3 py-2 text-xs font-medium capitalize transition-colors border-b-2 -mb-px"
+              :class="$store.alerts.activeTab === tab ? 'text-indigo-400 border-indigo-500' : 'text-gray-500 border-transparent hover:text-gray-300'"
+              x-text="tab === 'all' ? 'All' : tab === 'critical' ? 'Critical' : tab === 'agent' ? 'Agent Actions' : 'Approvals'">
+      </button>
+    </template>
+  </div>
+
+  <!-- Alert List -->
+  <div class="flex-1 overflow-y-auto py-2">
+    <template x-for="alert in $store.alerts.filtered" :key="alert.id">
+      <div @click="$store.alerts.markRead(alert.id)"
+           class="px-4 py-3 cursor-pointer transition-colors hover:bg-s700 border-b"
+           :class="!alert.read ? 'alert-unread c-' + alert.color : ''"
+           style="border-color:#0f0f18">
+        <div class="flex items-start gap-3">
+          <div class="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5"
+            :style="alert.color==='red' ? 'background:rgba(244,63,94,.15)' : alert.color==='blue' ? 'background:rgba(99,102,241,.15)' : alert.color==='green' ? 'background:rgba(16,185,129,.15)' : alert.color==='purple' ? 'background:rgba(139,92,246,.15)' : 'background:rgba(245,158,11,.15)'">
+            <i :data-lucide="alert.icon" style="width:13px;height:13px"
+              :style="alert.color==='red' ? 'color:#fb7185' : alert.color==='blue' ? 'color:#a5b4fc' : alert.color==='green' ? 'color:#34d399' : alert.color==='purple' ? 'color:#a78bfa' : 'color:#fbbf24'"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-xs font-semibold leading-snug mb-0.5"
+               :class="alert.read ? 'text-gray-400' : 'text-white'"
+               x-text="alert.title"></p>
+            <p class="text-xs text-gray-500 leading-relaxed" x-text="alert.body"></p>
+            <p class="text-xs text-gray-600 mt-1" x-text="alert.time"></p>
+          </div>
+          <span x-show="!alert.read" class="w-2 h-2 rounded-full bg-blue-400 flex-shrink-0 mt-1.5"></span>
+        </div>
+      </div>
+    </template>
+    <div x-show="$store.alerts.filtered.length === 0" class="text-center py-10 text-gray-600 text-sm">
+      No notifications in this category
+    </div>
+  </div>
+
+  <!-- Drawer Footer -->
+  <div class="px-5 py-3 border-t text-xs text-gray-600 flex-shrink-0" style="border-color:#2a2a3d">
+    <span x-text="$store.alerts.items.length + ' total notifications · ' + $store.alerts.unreadCount + ' unread'"></span>
+  </div>
+</div>
+
+<script>
+/* ─────────────────────────────────────────────
+   ALPINE STORE — Alert Drawer
+───────────────────────────────────────────── */
+document.addEventListener('alpine:init', () => {
+  Alpine.store('alerts', {
+    open: false,
+    activeTab: 'all',
+    items: [
+      { id:1, type:'critical', title:'Pacific Freight Co — Port Congestion Alert', body:'78% probability of 14-21 day delay at PSA Singapore Terminal. Est. $340K exposure.', time:'4 min ago', read:false, icon:'alert-triangle', color:'red' },
+      { id:2, type:'approval', title:'Reorder Approval Required', body:'Reorder Agent requesting $89,000 PO with Metro Metals Inc for SKU-441 and SKU-882.', time:'12 min ago', read:false, icon:'check-circle', color:'blue' },
+      { id:3, type:'critical', title:'Fujikura Corp — Financial Stress Detected', body:'Q3 revenue declined 18% YoY. Working capital stress signals detected in latest filing.', time:'2 hrs ago', read:false, icon:'trending-down', color:'red' },
+      { id:4, type:'agent', title:'Risk Mitigation Agent — Playbook Generated', body:'Auto-generated disruption playbook for Pacific Freight Co with 3 ranked alternatives.', time:'5 hrs ago', read:true, icon:'git-branch', color:'amber' },
+      { id:5, type:'agent', title:'Compliance Agent — Cert Expiry Warning', body:'Apex Fasteners IATF 16949 expires in 31 days. Renewal alert sent to procurement.', time:'3 hrs ago', read:true, icon:'shield-check', color:'green' },
+      { id:6, type:'approval', title:'RFQ Approval — 3 Vendors Shortlisted', body:'RFQ Agent requests approval to initiate quotes with 3 new packaging material vendors.', time:'1 day ago', read:true, icon:'file-text', color:'purple' },
+      { id:7, type:'critical', title:'GlobalTex Ltd — Risk Score +11 This Week', body:'Export restriction probability rose to 51%. Bangladesh regulatory review is escalating.', time:'1 day ago', read:true, icon:'globe', color:'amber' },
+      { id:8, type:'agent', title:'Sentinel Agent — Weekly Scan Complete', body:'8 suppliers scanned. 2 critical, 3 high, 3 low risk. Full report available in Agent Console.', time:'2 days ago', read:true, icon:'eye', color:'blue' },
+      { id:9, type:'agent', title:'Reorder Agent — PO #4471 Executed', body:'$34,200 PO executed with Metro Metals Inc for SKU-441 (4,200 units raw aluminum).', time:'2 days ago', read:true, icon:'shopping-cart', color:'blue' },
+      { id:10, type:'agent', title:'Reporting Agent — Exec Report Distributed', body:'Weekly Executive Risk Report sent to COO, CFO, VP Supply Chain, and 1 other recipient.', time:'3 days ago', read:true, icon:'bar-chart-2', color:'blue' },
+    ],
+    get unreadCount() { return this.items.filter(a => !a.read).length; },
+    get filtered() {
+      if (this.activeTab === 'all') return this.items;
+      return this.items.filter(a => a.type === this.activeTab);
+    },
+    markRead(id) { const a = this.items.find(a => a.id === id); if (a) a.read = true; },
+    markAllRead() { this.items.forEach(a => a.read = true); }
+  });
+});
+
+/* ─────────────────────────────────────────────
+   GLOBAL SEARCH
+───────────────────────────────────────────── */
+function globalSearch() {
+  return {
+    query: '',
+    open: false,
+    activeIndex: -1,
+    hints: ['Pacific Freight', 'Japan', 'Singapore', 'SKU-882', 'port congestion', 'critical', 'Bangladesh'],
+
+    // Full searchable index
+    index: [
+      // ── Suppliers ──
+      { id:'s1', type:'supplier', title:'Pacific Freight Co', sub:'Singapore · Logistics · Risk 77', risk:77, icon:'ship',        badge:{text:'CRITICAL', style:'background:rgba(244,63,94,.15);color:#fb7185;border:1px solid rgba(244,63,94,.4)'}, href:'suppliers.html', keywords:'singapore logistics port congestion psa' },
+      { id:'s2', type:'supplier', title:'Fujikura Corp',       sub:'Japan · Electronics · Risk 71',  risk:71, icon:'cpu',         badge:{text:'HIGH',     style:'background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.4)'}, href:'suppliers.html', keywords:'japan electronics financial stress tariff' },
+      { id:'s3', type:'supplier', title:'PolyPak Industries',  sub:'China · Packaging · Risk 58',    risk:58, icon:'package',     badge:{text:'MEDIUM',   style:'background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.4)'}, href:'suppliers.html', keywords:'china packaging shenzhen tariff' },
+      { id:'s4', type:'supplier', title:'GlobalTex Ltd',       sub:'Bangladesh · Textiles · Risk 64',risk:64, icon:'globe',       badge:{text:'HIGH',     style:'background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.4)'}, href:'suppliers.html', keywords:'bangladesh textiles export restriction geopolitical' },
+      { id:'s5', type:'supplier', title:'ChemSource GmbH',     sub:'Germany · Chemicals · Risk 31',  risk:31, icon:'flask-conical',badge:{text:'LOW',     style:'background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.4)'},  href:'suppliers.html', keywords:'germany chemicals reach eu compliance' },
+      { id:'s6', type:'supplier', title:'Metro Metals Inc',    sub:'USA · Raw Materials · Risk 23',  risk:23, icon:'layers',      badge:{text:'LOW',      style:'background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.4)'},  href:'suppliers.html', keywords:'usa america raw materials aluminum metals' },
+      { id:'s7', type:'supplier', title:'Apex Fasteners',      sub:'Mexico · Components · Risk 44',  risk:44, icon:'settings',    badge:{text:'MEDIUM',   style:'background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.4)'}, href:'suppliers.html', keywords:'mexico components fasteners border laredo' },
+      { id:'s8', type:'supplier', title:'NovaCast Foundry',    sub:'India · Castings · Risk 55',     risk:55, icon:'flame',       badge:{text:'MEDIUM',   style:'background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.4)'}, href:'suppliers.html', keywords:'india castings monsoon gujarat energy' },
+      { id:'s9',  type:'supplier', title:'KarachiTex Mills',       sub:'Pakistan · Textiles · Risk 68',    risk:68, icon:'package',     badge:{text:'HIGH',     style:'background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.4)'}, href:'suppliers.html', keywords:'pakistan textiles karachi port currency pkr instability' },
+      { id:'s10', type:'supplier', title:'Istanbul Steel Works',   sub:'Türkiye · Raw Materials · Risk 52',risk:52, icon:'layers',      badge:{text:'MEDIUM',   style:'background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.4)'}, href:'suppliers.html', keywords:'turkey turkiye istanbul steel raw materials bosphorus lira currency energy' },
+      { id:'s11', type:'supplier', title:'Gulf Logistics FZE',     sub:'UAE · Logistics · Risk 29',        risk:29, icon:'ship',        badge:{text:'LOW',      style:'background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.4)'},  href:'suppliers.html', keywords:'uae dubai emirates jebel ali logistics hormuz gulf freight' },
+      { id:'s12', type:'supplier', title:'Monaco Precision Parts', sub:'Monaco · Components · Risk 18',    risk:18, icon:'settings',    badge:{text:'LOW',      style:'background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.4)'},  href:'suppliers.html', keywords:'monaco precision parts components aerospace europe' },
+      { id:'s13', type:'supplier', title:'SwissPharm AG',          sub:'Switzerland · Chemicals · Risk 15',risk:15, icon:'flask-conical',badge:{text:'LOW',     style:'background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.4)'},  href:'suppliers.html', keywords:'switzerland swiss pharma chemicals gmp quality zurich' },
+      // ── Active Risks ──
+      { id:'r1', type:'risk', title:'Port Congestion — Singapore PSA', sub:'Pacific Freight Co · 78% probability · $340K exposure', risk:78, icon:'alert-triangle', badge:{text:'78%', style:'background:rgba(244,63,94,.15);color:#fb7185;border:1px solid rgba(244,63,94,.4)'}, href:'playbook.html', keywords:'port congestion singapore psa logistics delay' },
+      { id:'r2', type:'risk', title:'Financial Stress — Fujikura Corp', sub:'Japan · Revenue −18% YoY · Working capital pressure',   risk:64, icon:'trending-down',  badge:{text:'64%', style:'background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.4)'}, href:'agent.html',    keywords:'financial stress fujikura japan revenue working capital' },
+      { id:'r3', type:'risk', title:'Export Restriction — Bangladesh', sub:'GlobalTex Ltd · 51% probability · Geopolitical review',  risk:51, icon:'ban',            badge:{text:'51%', style:'background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.4)'}, href:'playbook.html', keywords:'export restriction bangladesh geopolitical textiles' },
+      // ── SKUs ──
+      { id:'k1', type:'sku', title:'SKU-882 — Circuit Assemblies',     sub:'11 days remaining · URGENT reorder needed · 8,100 units', risk:90, icon:'cpu',        badge:{text:'URGENT',  style:'background:rgba(244,63,94,.15);color:#fb7185;border:1px solid rgba(244,63,94,.4)'}, href:'playbook.html', keywords:'sku 882 circuit assemblies electronics urgent reorder' },
+      { id:'k2', type:'sku', title:'SKU-441 — Industrial Connectors',  sub:'18 days remaining · Action in 7 days · 4,200 units',      risk:60, icon:'zap',        badge:{text:'ACTION',  style:'background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.4)'}, href:'playbook.html', keywords:'sku 441 industrial connectors reorder action' },
+      { id:'k3', type:'sku', title:'SKU-1203 — Fiber Cable Sets',      sub:'34 days remaining · Healthy buffer · No action needed',   risk:20, icon:'cable',      badge:{text:'OK',      style:'background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.4)'},  href:'playbook.html', keywords:'sku 1203 fiber cable sets healthy ok' },
+      // ── Pages ──
+      { id:'p1', type:'page', title:'Supplier Intelligence Hub',  sub:'AI risk profiles · 13 suppliers monitored', risk:0, icon:'building-2',    badge:{text:'Page', style:'background:#2a2a3d;color:#9ca3af'}, href:'suppliers.html', keywords:'supplier hub intelligence profiles risk scores' },
+      { id:'p2', type:'page', title:'Agent Console',             sub:'Sentinel Agent · Live risk intelligence scan', risk:0, icon:'bot',          badge:{text:'Page', style:'background:#2a2a3d;color:#9ca3af'}, href:'agent.html',    keywords:'agent console sentinel scan intelligence' },
+      { id:'p3', type:'page', title:'Disruption Playbook',       sub:'Active disruption · Pacific Freight Co mitigation', risk:0, icon:'shield-alert', badge:{text:'Page', style:'background:#2a2a3d;color:#9ca3af'}, href:'playbook.html', keywords:'playbook disruption mitigation activate' },
+      { id:'p4', type:'page', title:'Procurement Chat',          sub:'Natural language supply chain queries · AI responses', risk:0, icon:'message-circle', badge:{text:'Page', style:'background:#2a2a3d;color:#9ca3af'}, href:'chat.html',     keywords:'chat procurement natural language ask query ai' },
+      { id:'p5', type:'page', title:'Risk Timeline',             sub:'Gantt chart · Risk windows · Conflict detection',      risk:0, icon:'gantt-chart',    badge:{text:'Page', style:'background:#2a2a3d;color:#9ca3af'}, href:'timeline.html', keywords:'timeline gantt risk window conflict schedule' },
+    ],
+
+    get results() {
+      if (!this.query.trim()) return [];
+      const q = this.query.toLowerCase().trim();
+      return this.index.filter(item =>
+        item.title.toLowerCase().includes(q) ||
+        item.sub.toLowerCase().includes(q) ||
+        item.keywords.toLowerCase().includes(q)
+      ).map((r, i) => ({ ...r, _idx: i }));
+    },
+
+    get grouped() {
+      const groups = [
+        { label: '🔴 Active Risks',  type: 'risk',     items: [] },
+        { label: '📦 SKUs',          type: 'sku',      items: [] },
+        { label: '🏢 Suppliers',     type: 'supplier', items: [] },
+        { label: '📄 Pages',         type: 'page',     items: [] },
+      ];
+      this.results.forEach(r => {
+        const g = groups.find(g => g.type === r.type);
+        if (g) g.items.push(r);
+      });
+      return groups.filter(g => g.items.length > 0);
+    },
+
+    initSearch() {
+      this.$nextTick(() => lucide.createIcons());
+    },
+
+    onInput() {
+      this.open = true;
+      this.activeIndex = -1;
+      this.$nextTick(() => lucide.createIcons());
+    },
+
+    close() {
+      this.open = false;
+      this.activeIndex = -1;
+    },
+
+    clear() {
+      this.query = '';
+      this.open = false;
+      this.activeIndex = -1;
+    },
+
+    moveDown() {
+      if (this.activeIndex < this.results.length - 1) this.activeIndex++;
+    },
+
+    moveUp() {
+      if (this.activeIndex > 0) this.activeIndex--;
+    },
+
+    selectActive() {
+      const r = this.results[this.activeIndex];
+      if (r) this.selectResult(r);
+    },
+
+    selectResult(r) {
+      this.query = r.title;
+      this.open = false;
+      // Navigate after a brief moment so user sees the selection
+      setTimeout(() => { window.location.href = r.href; }, 120);
+    },
+
+    highlight(text, query) {
+      if (!query) return text;
+      const re = new RegExp('(' + query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
+      return text.replace(re, '<span class="search-highlight">$1</span>');
+    }
+  }
+}
+function dashboard() {
+  return {
+    time: '',
+    feed: [],
+    init() {
+      setInterval(() => this.time = new Date().toLocaleTimeString(), 1000);
+      this.time = new Date().toLocaleTimeString();
+
+      fetch('data/agents.json').then(r => r.json()).then(d => {
+        this.feed = d;
+        this.$nextTick(() => lucide.createIcons());
+      }).catch(() => {
+        // Fallback: inline data for file:// protocol
+        this.feed = [
+          { agent:'Sentinel Agent',       action:'Flagged Fujikura Corp: Financial stress signals detected in latest Q3 filing — revenue down 18%', time:'2 min ago', icon:'eye', color:'red' },
+          { agent:'Reorder Agent',         action:'PO #4471 executed — $34,200 with Metro Metals Inc for SKU-441 (Raw Aluminum, 4,200 units)', time:'14 min ago', icon:'shopping-cart', color:'blue' },
+          { agent:'RFQ Agent',             action:'3 quotes received for SKU-882 Circuit Assemblies. Lowest bid: $12.40/unit from ChemSource GmbH', time:'1 hr ago', icon:'file-text', color:'purple' },
+          { agent:'Compliance Agent',      action:'Apex Fasteners IATF 16949 cert expires in 31 days — renewal alert sent to procurement team', time:'3 hrs ago', icon:'shield-check', color:'green' },
+          { agent:'Sentinel Agent',        action:'Port congestion alert: Singapore PSA terminal — 78% probability, 14-21 day impact window detected', time:'5 hrs ago', icon:'alert-triangle', color:'red' },
+          { agent:'Risk Mitigation Agent', action:'Auto-generated disruption playbook for Pacific Freight Co — 3 alternative logistics providers ranked', time:'5 hrs ago', icon:'git-branch', color:'amber' },
+          { agent:'Reporting Agent',       action:'Weekly Executive Risk Report generated and distributed to 4 recipients (COO, CFO, VP Supply Chain)', time:'1 day ago', icon:'bar-chart-2', color:'blue' },
+        ];
+        this.$nextTick(() => lucide.createIcons());
+      });
+
+      const extras = [
+        { agent:'Sentinel Agent', action:'NovaCast Foundry monsoon season risk elevated — pre-emptive safety stock adjustment recommended', time:'just now', icon:'cloud-rain', color:'amber' },
+        { agent:'Reorder Agent', action:'Auto-reorder triggered for SKU-1203 Fiber Cable Sets — $18,400 PO queued for approval', time:'just now', icon:'shopping-cart', color:'blue' },
+        { agent:'Compliance Agent', action:'ChemSource GmbH EU REACH documentation request sent — response expected within 5 business days', time:'just now', icon:'shield-check', color:'green' },
+      ];
+      let ei = 0;
+      setInterval(() => {
+        this.feed.unshift({ ...extras[ei % extras.length], time: 'just now' });
+        if (this.feed.length > 12) this.feed.pop();
+        ei++;
+        this.$nextTick(() => lucide.createIcons());
+      }, 35000);
+
+      this.$nextTick(() => {
+        this.buildHealthChart();
+        this.countUp();
+        lucide.createIcons();
+      });
+    },
+    buildHealthChart() {
+      const canvas = document.getElementById('healthChart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const centerPlugin = {
+        id: 'center',
+        afterDraw(chart) {
+          const { ctx: c, chartArea: { width, height, left, top } } = chart;
+          c.save();
+          c.font = 'bold 34px system-ui'; c.fillStyle = '#ffffff'; c.textAlign = 'center';
+          c.fillText('73', left + width/2, top + height/2 + 4);
+          c.font = '11px system-ui'; c.fillStyle = '#f59e0b';
+          c.fillText('MODERATE', left + width/2, top + height/2 + 20);
+          c.restore();
+        }
+      };
+      new Chart(ctx, {
+        type: 'doughnut',
+        data: { datasets: [{ data: [73, 27], backgroundColor: ['#6366f1','#2a2a3d'], borderWidth: 0, cutout: '76%' }] },
+        options: { animation: { duration: 1400 }, plugins: { legend: { display: false }, tooltip: { enabled: false } } },
+        plugins: [centerPlugin]
+      });
+    },
+    countUp() {
+      const el = document.getElementById('savingsCounter');
+      if (!el) return;
+      const target = 1247000; let current = 0;
+      const step = target / 80;
+      const timer = setInterval(() => {
+        current = Math.min(current + step, target);
+        el.textContent = '$' + Math.floor(current).toLocaleString();
+        if (current >= target) clearInterval(timer);
+      }, 20);
+    }
+  }
+}
+
+function approvals() {
+  return {
+    items: [
+      { desc: 'Reorder Agent — Place PO for $89,000 with Metro Metals Inc (SKU-441, SKU-882)', approved: false },
+      { desc: 'RFQ Agent — Initiate quote request with 3 new vendors for Packaging Materials', approved: false }
+    ],
+    get pendingCount() { return this.items.filter(i => !i.approved).length; },
+    get allApproved() { return this.items.every(i => i.approved); },
+    approve(i) { this.items[i].approved = true; }
+  }
+}
+
+/* ─────────────────────────────────────────────
+   RISK MAP
+───────────────────────────────────────────── */
+function riskMap() {
+  return {
+    tip: { show: false, x: 0, y: 0, name: '', country: '', score: 0, level: '' },
+    supplierDots: [
+      { name:'Pacific Freight Co',    country:'Singapore',   flag:'🇸🇬', score:77 },
+      { name:'Fujikura Corp',          country:'Japan',       flag:'🇯🇵', score:71 },
+      { name:'KarachiTex Mills',       country:'Pakistan',    flag:'🇵🇰', score:68 },
+      { name:'GlobalTex Ltd',          country:'Bangladesh',  flag:'🇧🇩', score:64 },
+      { name:'PolyPak Industries',     country:'China',       flag:'🇨🇳', score:58 },
+      { name:'NovaCast Foundry',       country:'India',       flag:'🇮🇳', score:55 },
+      { name:'Istanbul Steel Works',   country:'Türkiye',     flag:'🇹🇷', score:52 },
+      { name:'Apex Fasteners',         country:'Mexico',      flag:'🇲🇽', score:44 },
+      { name:'ChemSource GmbH',        country:'Germany',     flag:'🇩🇪', score:31 },
+      { name:'Gulf Logistics FZE',     country:'UAE',         flag:'🇦🇪', score:29 },
+      { name:'Metro Metals Inc',       country:'USA',         flag:'🇺🇸', score:23 },
+      { name:'Monaco Precision Parts', country:'Monaco',      flag:'🇲🇨', score:18 },
+      { name:'SwissPharm AG',          country:'Switzerland', flag:'🇨🇭', score:15 },
+    ],
+    showTip(e, name, country, score, level) {
+      const rect = e.target.closest('div').getBoundingClientRect();
+      const svgEl = e.target.closest('svg');
+      const svgRect = svgEl.getBoundingClientRect();
+      const x = e.clientX - svgRect.left;
+      const y = e.clientY - svgRect.top;
+      this.tip = { show: true, x, y, name, country, score, level };
+    }
+  }
+}
+
+/* ─────────────────────────────────────────────
+   SCENARIO SIMULATOR
+───────────────────────────────────────────── */
+function scenarioSim() {
+  return {
+    durationMult: 1,
+    safetyStock: 14,
+    simChart: null,
+    scenarios: [
+      { id:'sg_port',   label:'Singapore Port Closure',       description:'30-day PSA Terminal shutdown',         duration:30, baseExposure:340000, skusAffected:14, icon:'ship',          color:'red',   active:false },
+      { id:'jp_tariff', label:'Japan Tariff Escalation',      description:'+25% tariff on electronics imports',   duration:45, baseExposure:210000, skusAffected:8,  icon:'trending-down', color:'red',   active:false },
+      { id:'bd_ban',    label:'Bangladesh Export Restriction', description:'60-day export ban on textiles',        duration:60, baseExposure:125000, skusAffected:6,  icon:'ban',           color:'amber', active:false },
+      { id:'cn_port',   label:'China Port Congestion',        description:'Shenzhen port 3-week backlog',         duration:21, baseExposure:95000,  skusAffected:5,  icon:'anchor',        color:'amber', active:false },
+      { id:'multi_geo', label:'Multi-Region Geopolitical',    description:'Concurrent Asia-Pacific disruptions',  duration:90, baseExposure:580000, skusAffected:22, icon:'globe',         color:'red',   active:false },
+    ],
+
+    get activeCount() { return this.scenarios.filter(s => s.active).length; },
+    get totalExposure() {
+      return Math.round(this.scenarios.filter(s => s.active).reduce((sum, s) => sum + s.baseExposure * this.durationMult, 0));
+    },
+    get totalSKUs() {
+      return this.scenarios.filter(s => s.active).reduce((max, s) => Math.max(max, s.skusAffected), 0);
+    },
+    get worstDuration() {
+      const active = this.scenarios.filter(s => s.active);
+      if (!active.length) return 0;
+      return Math.max(...active.map(s => s.duration * this.durationMult));
+    },
+    get inventoryRunout() {
+      if (!this.activeCount) return null;
+      return Math.max(0, this.safetyStock - this.worstDuration);
+    },
+    get riskLevel() {
+      if (this.totalExposure > 400000) return { label:'CRITICAL', color:'red' };
+      if (this.totalExposure > 150000) return { label:'HIGH',     color:'red' };
+      if (this.totalExposure > 0)      return { label:'MODERATE', color:'amber' };
+      return { label:'NONE', color:'gray' };
+    },
+
+    toggle(i) {
+      this.scenarios[i].active = !this.scenarios[i].active;
+      this.$nextTick(() => {
+        lucide.createIcons();
+        this.updateChart();
+      });
+    },
+
+    resetAll() {
+      this.scenarios.forEach(s => s.active = false);
+      this.durationMult = 1;
+      this.safetyStock = 14;
+      this.$nextTick(() => this.updateChart());
+    },
+
+    initSim() {
+      this.$nextTick(() => lucide.createIcons());
+      this.$watch('durationMult', () => this.updateChart());
+      this.$watch('safetyStock',  () => this.updateChart());
+    },
+
+    updateChart() {
+      const active = this.scenarios.filter(s => s.active);
+      const canvas = document.getElementById('scenarioChart');
+      if (!canvas) return;
+      if (this.simChart) { this.simChart.destroy(); this.simChart = null; }
+      if (!active.length) return;
+
+      const labels = active.map(s => s.label.split(' ').slice(0,2).join(' '));
+      const data   = active.map(s => Math.round(s.baseExposure * this.durationMult));
+      const colors = active.map(s => s.color === 'red' ? '#f43f5e' : '#f59e0b');
+
+      this.simChart = new Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{ data, backgroundColor: colors, borderRadius: 4, borderWidth: 0 }]
+        },
+        options: {
+          animation: { duration: 400 },
+          plugins: { legend: { display: false }, tooltip: { callbacks: {
+            label: ctx => '$' + ctx.raw.toLocaleString()
+          }}},
+          scales: {
+            x: { ticks: { color:'#6b7280', font:{ size:9 } }, grid: { color:'#2a2a3d' } },
+            y: { ticks: { color:'#6b7280', font:{ size:9 }, callback: v => '$'+(v/1000)+'K' }, grid: { color:'#2a2a3d' } }
+          }
+        }
+      });
+    }
+  }
+}
+</script>
+</body>
+</html>

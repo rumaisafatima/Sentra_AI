@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SENTRA AI — Procurement Chat</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config={theme:{extend:{colors:{s900:'#0a0a0f',s800:'#12121c',s700:'#0f0f18',s600:'#2a2a3d'}}}}</script>
+  <script src="auth.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+  <style>
+    body{background:#0a0a0f}
+    .card{background:#12121c;border:1px solid #2a2a3d;border-radius:.75rem}
+    .pulse-green{animation:pg 2s infinite}@keyframes pg{0%,100%{opacity:1}50%{opacity:.4}}
+
+    /* Chat bubbles */
+    .msg-user { background:rgba(99,102,241,.15); border:1px solid rgba(99,102,241,.25); border-radius:1rem 1rem 0 1rem; }
+    .msg-ai   { background:#12121c; border:1px solid #2a2a3d; border-radius:1rem 1rem 1rem 0; }
+    .msg-ai.critical { border-left:3px solid #f43f5e; }
+    .msg-ai.warning  { border-left:3px solid #f59e0b; }
+    .msg-ai.success  { border-left:3px solid #10b981; }
+
+    /* Typing dots */
+    .dot-pulse span{display:inline-block;width:7px;height:7px;border-radius:50%;background:#6366f1;animation:dp 1.2s infinite}
+    .dot-pulse span:nth-child(2){animation-delay:.2s}.dot-pulse span:nth-child(3){animation-delay:.4s}
+    @keyframes dp{0%,80%,100%{transform:scale(.6);opacity:.4}40%{transform:scale(1);opacity:1}}
+
+    /* Typewriter cursor */
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+    .cursor::after{content:'▋';animation:blink .7s infinite;color:#6366f1;font-size:.75rem;}
+
+    /* Suggestion chips */
+    .chip{background:#0f0f18;border:1px solid #2a2a3d;border-radius:2rem;padding:.375rem .875rem;font-size:.7rem;color:#9ca3af;cursor:pointer;transition:all .15s;white-space:nowrap;}
+    .chip:hover{border-color:#6366f1;color:#a5b4fc;background:rgba(99,102,241,.08);}
+
+    /* Message fade in */
+    @keyframes msgIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+    .msg-in{animation:msgIn .3s ease-out}
+
+    /* Markdown-style elements in AI responses */
+    .ai-content table{width:100%;border-collapse:collapse;margin:.5rem 0;font-size:.7rem}
+    .ai-content th{background:#2a2a3d;color:#9ca3af;padding:.375rem .5rem;text-align:left;font-weight:600;font-size:.65rem;text-transform:uppercase;letter-spacing:.04em}
+    .ai-content td{padding:.375rem .5rem;border-bottom:1px solid #0f0f18;color:#d1d5db;vertical-align:middle}
+    .ai-content tr:last-child td{border-bottom:none}
+    .ai-content .badge{display:inline-block;padding:.1rem .4rem;border-radius:.25rem;font-size:.6rem;font-weight:700}
+    .ai-content .badge-critical{background:rgba(244,63,94,.15);color:#fb7185;border:1px solid rgba(244,63,94,.4)}
+    .ai-content .badge-high{background:rgba(245,158,11,.15);color:#fbbf24;border:1px solid rgba(245,158,11,.4)}
+    .ai-content .badge-medium{background:rgba(245,158,11,.1);color:#fbbf24;border:1px solid rgba(245,158,11,.3)}
+    .ai-content .badge-low{background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.4)}
+    .ai-content .badge-urgent{background:rgba(244,63,94,.15);color:#fb7185;border:1px solid rgba(244,63,94,.4)}
+    .ai-content .badge-ok{background:rgba(16,185,129,.15);color:#34d399;border:1px solid rgba(16,185,129,.4)}
+    .ai-content ul{list-style:none;padding:0;margin:.25rem 0;space-y:.25rem}
+    .ai-content ul li::before{content:'→ ';color:#6366f1}
+    .ai-content ul li{padding:.2rem 0;color:#d1d5db;font-size:.75rem}
+    .ai-content strong{color:#fff}
+    .ai-content .section-title{font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#4b5563;margin:.75rem 0 .25rem}
+    .ai-content a.action-link{display:inline-flex;align-items:center;gap:.25rem;font-size:.7rem;color:#a5b4fc;text-decoration:none;padding:.2rem .5rem;border-radius:.375rem;border:1px solid rgba(99,102,241,.3);background:rgba(99,102,241,.08);margin:.125rem}
+    .ai-content a.action-link:hover{background:rgba(99,102,241,.15)}
+    .ai-content .metric-row{display:flex;gap:.75rem;flex-wrap:wrap;margin:.375rem 0}
+    .ai-content .metric{background:#0f0f18;border:1px solid #2a2a3d;border-radius:.5rem;padding:.375rem .625rem;font-size:.7rem}
+    .ai-content .metric .val{font-size:1rem;font-weight:800;line-height:1}
+
+    ::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:#12121c}::-webkit-scrollbar-thumb{background:#2a2a3d;border-radius:2px}
+  </style>
+</head>
+<body class="text-gray-100 min-h-screen flex">
+
+<!-- SIDEBAR -->
+<aside class="w-60 flex-shrink-0 flex flex-col min-h-screen fixed left-0 top-0 z-50" style="background:#0a0a0f;border-right:1px solid #2a2a3d">
+  <div class="p-5 border-b" style="border-color:#2a2a3d">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg flex items-center justify-center" style="background:rgba(99,102,241,.2);border:1px solid rgba(99,102,241,.4)">
+        <i data-lucide="shield" style="width:18px;height:18px;color:#6366f1"></i>
+      </div>
+      <div><div class="font-bold text-white text-base tracking-widest">SENTRA</div><div class="text-xs text-gray-500">Supply Chain AI</div></div>
+    </div>
+  </div>
+  <nav class="flex-1 p-3 space-y-1">
+    <a href="index.html"    class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors"><i data-lucide="layout-dashboard" style="width:16px;height:16px"></i> Command Center</a>
+    <a href="suppliers.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors"><i data-lucide="building-2" style="width:16px;height:16px"></i> Supplier Hub</a>
+    <a href="agent.html"    class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors"><i data-lucide="bot" style="width:16px;height:16px"></i> Agent Console</a>
+    <a href="playbook.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors"><i data-lucide="shield-alert" style="width:16px;height:16px"></i> Disruption Playbook</a>
+    <a href="chat.html"     class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-white text-sm font-medium" style="background:rgba(99,102,241,.12);border-left:3px solid #6366f1"><i data-lucide="message-circle" style="width:16px;height:16px;color:#6366f1"></i> Procurement Chat</a>
+    <a href="timeline.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-400 text-sm font-medium hover:text-white hover:bg-s700 transition-colors"><i data-lucide="gantt-chart" style="width:16px;height:16px"></i> Risk Timeline</a>
+  </nav>
+  <div class="p-4 border-t" style="border-color:#2a2a3d">
+    <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-green-400 pulse-green"></span><span class="text-xs text-gray-400">6 Agents Active</span></div>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<div class="ml-60 flex-1 flex flex-col h-screen" x-data="procChat()" x-init="init()">
+
+  <!-- Header -->
+  <header class="px-8 py-4 flex items-center justify-between border-b flex-shrink-0" style="background:#0a0a0f;border-color:#2a2a3d">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl flex items-center justify-center" style="background:rgba(99,102,241,.15);border:1px solid rgba(99,102,241,.35)">
+        <i data-lucide="message-circle" style="width:18px;height:18px;color:#6366f1"></i>
+      </div>
+      <div>
+        <h1 class="text-lg font-bold text-white">Procurement Chat</h1>
+        <p class="text-xs text-gray-500">Ask anything about your supply chain — powered by SENTRA intelligence</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-3">
+      <span class="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full" style="background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.3);color:#34d399">
+        <span class="w-1.5 h-1.5 rounded-full bg-green-400 pulse-green"></span> AI Ready
+      </span>
+      <button @click="clearChat()" class="text-xs text-gray-500 hover:text-white transition-colors flex items-center gap-1.5 px-3 py-1.5 rounded-lg border" style="border-color:#2a2a3d">
+        <i data-lucide="trash-2" style="width:12px;height:12px"></i> Clear
+      </button>
+      <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white" style="background:#4f46e5" x-data x-text="(window.SENTRA_SESSION&&window.SENTRA_SESSION.initials)||'MM'"></div>
+      <button @click="sentraLogout()" x-data class="text-gray-500 hover:text-red-400 transition-colors"><i data-lucide="log-out" style="width:14px;height:14px"></i></button>
+    </div>
+  </header>
+
+  <!-- Chat area -->
+  <div class="flex flex-1 overflow-hidden">
+
+    <!-- Messages column -->
+    <div class="flex-1 flex flex-col overflow-hidden">
+
+      <!-- Message list -->
+      <div class="flex-1 overflow-y-auto px-8 py-6 space-y-5" x-ref="msgList">
+
+        <!-- Welcome -->
+        <div x-show="messages.length === 0" class="flex flex-col items-center justify-center h-full text-center py-16">
+          <div class="w-16 h-16 rounded-2xl flex items-center justify-center mb-4" style="background:rgba(99,102,241,.1);border:1px solid rgba(99,102,241,.2)">
+            <i data-lucide="message-circle" style="width:30px;height:30px;color:#6366f1"></i>
+          </div>
+          <h2 class="text-lg font-bold text-white mb-2">Ask SENTRA anything</h2>
+          <p class="text-sm text-gray-500 max-w-sm mb-6">Query your supply chain in plain English. Get instant AI-formatted insights, risk summaries, and recommendations.</p>
+          <div class="flex flex-wrap gap-2 justify-center max-w-lg">
+            <template x-for="s in suggestions" :key="s">
+              <button @click="sendSuggestion(s)" class="chip" x-text="s"></button>
+            </template>
+          </div>
+        </div>
+
+        <!-- Messages -->
+        <template x-for="(msg, mi) in messages" :key="mi">
+          <div class="msg-in">
+            <!-- User message -->
+            <div x-show="msg.role==='user'" class="flex justify-end">
+              <div class="msg-user px-4 py-3 max-w-lg">
+                <p class="text-sm text-blue-100" x-text="msg.text"></p>
+                <p class="text-xs text-indigo-400 mt-1 text-right" x-text="msg.time"></p>
+              </div>
+            </div>
+            <!-- AI message -->
+            <div x-show="msg.role==='ai'" class="flex items-start gap-3">
+              <div class="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5" style="background:rgba(99,102,241,.15);border:1px solid rgba(99,102,241,.3)">
+                <i data-lucide="bot" style="width:13px;height:13px;color:#6366f1"></i>
+              </div>
+              <div class="flex-1 max-w-3xl">
+                <div class="msg-ai px-4 py-3" :class="msg.accent || ''">
+                  <div x-show="msg.typing" class="dot-pulse flex gap-1 py-1"><span></span><span></span><span></span></div>
+                  <div x-show="!msg.typing" class="ai-content text-sm text-gray-300 leading-relaxed" x-html="msg.html"></div>
+                </div>
+                <p class="text-xs text-gray-600 mt-1 ml-1" x-text="msg.time"></p>
+              </div>
+            </div>
+          </div>
+        </template>
+      </div>
+
+      <!-- Suggestion chips (shown after first reply) -->
+      <div x-show="messages.length > 0 && !typing" class="px-8 pb-3 flex gap-2 flex-wrap">
+        <template x-for="s in followUps" :key="s">
+          <button @click="sendSuggestion(s)" class="chip" x-text="s"></button>
+        </template>
+      </div>
+
+      <!-- Input bar -->
+      <div class="px-8 pb-6 flex-shrink-0">
+        <div class="flex items-end gap-3 rounded-xl p-3" style="background:#12121c;border:1px solid #2a2a3d">
+          <textarea
+            x-model="input"
+            @keydown.enter.exact.prevent="send()"
+            @keydown.enter.shift.exact="null"
+            @input="autoResize($event)"
+            placeholder="Ask about suppliers, risks, SKUs, spend, compliance…"
+            rows="1"
+            class="flex-1 text-sm text-gray-200 placeholder-gray-600 resize-none outline-none leading-relaxed"
+            style="background:transparent;max-height:120px"
+          ></textarea>
+          <button @click="send()" :disabled="!input.trim() || typing"
+            class="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 transition-all"
+            :style="input.trim() && !typing ? 'background:#4f46e5' : 'background:#2a2a3d'"
+            :class="input.trim() && !typing ? 'hover:opacity-90' : 'cursor-not-allowed'">
+            <i data-lucide="send" style="width:15px;height:15px;color:white"></i>
+          </button>
+        </div>
+        <p class="text-xs text-gray-700 mt-2 text-center">Enter to send · Shift+Enter for new line · Powered by SENTRA intelligence engine</p>
+      </div>
+    </div>
+
+    <!-- Context sidebar -->
+    <div class="w-64 flex-shrink-0 border-l overflow-y-auto p-4 space-y-4" style="border-color:#2a2a3d;background:#0a0a0f">
+      <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Live Context</p>
+
+      <!-- Stat pills -->
+      <div class="space-y-2">
+        <div class="rounded-lg p-3 text-xs" style="background:#12121c;border:1px solid #2a2a3d">
+          <p class="text-gray-500 mb-1">Suppliers monitored</p>
+          <p class="text-white font-bold text-lg">13</p>
+        </div>
+        <div class="rounded-lg p-3 text-xs" style="background:rgba(244,63,94,.06);border:1px solid rgba(244,63,94,.3)">
+          <p class="text-red-400 mb-1">Critical / High risk</p>
+          <p class="text-white font-bold text-lg">4 <span class="text-xs font-normal text-gray-500">suppliers</span></p>
+        </div>
+        <div class="rounded-lg p-3 text-xs" style="background:rgba(244,63,94,.06);border:1px solid rgba(244,63,94,.3)">
+          <p class="text-red-400 mb-1">Active disruptions</p>
+          <p class="text-white font-bold text-lg">1 <span class="text-xs font-normal text-gray-500">unmitigated</span></p>
+        </div>
+        <div class="rounded-lg p-3 text-xs" style="background:rgba(16,185,129,.06);border:1px solid rgba(16,185,129,.3)">
+          <p class="text-green-400 mb-1">Cost savings YTD</p>
+          <p class="text-white font-bold text-lg">$1.25M</p>
+        </div>
+      </div>
+
+      <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider pt-2">Quick Links</p>
+      <div class="space-y-1">
+        <a href="suppliers.html" class="flex items-center gap-2 text-xs text-gray-400 hover:text-white px-2 py-1.5 rounded transition-colors hover:bg-s700"><i data-lucide="building-2" style="width:12px;height:12px"></i> Supplier Hub</a>
+        <a href="agent.html"    class="flex items-center gap-2 text-xs text-gray-400 hover:text-white px-2 py-1.5 rounded transition-colors hover:bg-s700"><i data-lucide="bot"         style="width:12px;height:12px"></i> Agent Console</a>
+        <a href="playbook.html" class="flex items-center gap-2 text-xs text-gray-400 hover:text-white px-2 py-1.5 rounded transition-colors hover:bg-s700"><i data-lucide="shield-alert" style="width:12px;height:12px"></i> Disruption Playbook</a>
+        <a href="timeline.html" class="flex items-center gap-2 text-xs text-gray-400 hover:text-white px-2 py-1.5 rounded transition-colors hover:bg-s700"><i data-lucide="gantt-chart"  style="width:12px;height:12px"></i> Risk Timeline</a>
+      </div>
+
+      <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider pt-2">Recent Topics</p>
+      <div class="space-y-1">
+        <template x-for="t in recentTopics" :key="t">
+          <button @click="sendSuggestion(t)" class="w-full text-left text-xs text-gray-500 hover:text-gray-300 px-2 py-1 rounded hover:bg-s700 transition-colors truncate" x-text="t"></button>
+        </template>
+        <p x-show="recentTopics.length===0" class="text-xs text-gray-700 px-2">No topics yet</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ─────────────────────────────
+   SENTRA KNOWLEDGE BASE
+   (All inline — no backend needed)
+───────────────────────────────*/
+const KB = {
+  suppliers: [
+    { name:'Pacific Freight Co',    country:'Singapore', flag:'🇸🇬', cat:'Logistics',     score:77, grade:'B',   trend:'rising',   spend:1870000, lead:22, otd:69,  cert:'ISO 28000 — valid 2026', factors:['Port congestion PSA Terminal 78% probability','South China Sea routing disruption','Vessel capacity shortage peak season'] },
+    { name:'Fujikura Corp',          country:'Japan',     flag:'🇯🇵', cat:'Electronics',   score:71, grade:'C+',  trend:'rising',   spend:1240000, lead:28, otd:74,  cert:'ISO 9001 — expires 31 days', factors:['Japan-China tariff escalation risk','Q3 revenue −18% YoY working capital stress','Nagoya port 94% capacity 5-7 day delays'] },
+    { name:'KarachiTex Mills',       country:'Pakistan',  flag:'🇵🇰', cat:'Textiles',      score:68, grade:'C',   trend:'rising',   spend:740000,  lead:38, otd:72,  cert:'OEKO-TEX — expires 60 days', factors:['Regional instability export disruption 62%','PKR depreciation 22% YTD','Karachi port 8-12 day delays'] },
+    { name:'GlobalTex Ltd',          country:'Bangladesh',flag:'🇧🇩', cat:'Textiles',      score:64, grade:'C',   trend:'rising',   spend:890000,  lead:42, otd:78,  cert:'OEKO-TEX — expires 45 days', factors:['Export restriction regulatory review 51%','Working capital stress payment delays','Labor audit scheduled'] },
+    { name:'PolyPak Industries',     country:'China',     flag:'🇨🇳', cat:'Packaging',     score:58, grade:'B-',  trend:'stable',   spend:680000,  lead:35, otd:81,  cert:'FDA — valid 2026', factors:['US-China tariff pricing volatility','Shenzhen port 7-10 day delays','EU packaging compliance gap'] },
+    { name:'NovaCast Foundry',       country:'India',     flag:'🇮🇳', cat:'Castings',      score:55, grade:'B-',  trend:'stable',   spend:560000,  lead:38, otd:83,  cert:'ISO 9001 — valid 2026', factors:['Monsoon road transport delays','Gujarat power grid outages 4-6hrs/week','Moderate leverage credit covenant'] },
+    { name:'Istanbul Steel Works',   country:'Türkiye',   flag:'🇹🇷', cat:'Raw Materials', score:52, grade:'B-',  trend:'stable',   spend:980000,  lead:24, otd:84,  cert:'ISO 9001 — valid 2026', factors:['TRY 35% annual depreciation','Bosphorus naval activity 2-3 day variance','Natural gas 15% production reduction'] },
+    { name:'Apex Fasteners',         country:'Mexico',    flag:'🇲🇽', cat:'Components',    score:44, grade:'B+',  trend:'improving',spend:320000,  lead:21, otd:88,  cert:'IATF 16949 — expires 2025', factors:['MXN pricing exposure USD contracts','Laredo border 1-2 day delays','Plant expansion 15% capacity constraint'] },
+    { name:'ChemSource GmbH',        country:'Germany',   flag:'🇩🇪', cat:'Chemicals',     score:31, grade:'A',   trend:'stable',   spend:450000,  lead:18, otd:95,  cert:'ISO 45001 — valid 2028', factors:['EU REACH documentation minor update','Rhine River seasonal barge impact','EUR/USD 8% invoice variance'] },
+    { name:'Gulf Logistics FZE',     country:'UAE',       flag:'🇦🇪', cat:'Logistics',     score:29, grade:'A-',  trend:'improving',spend:1350000, lead:16, otd:93,  cert:'ISO 28000 — valid 2027', factors:['Hormuz tension no current impact','Jebel Ali expansion 1-2 day variance','Summer heat minor throughput reduction'] },
+    { name:'Metro Metals Inc',       country:'USA',       flag:'🇺🇸', cat:'Raw Materials', score:23, grade:'A-',  trend:'improving',spend:2100000, lead:14, otd:97,  cert:'ISO 14001 — valid 2027', factors:['Aluminum spot price 12% swing hedged','Great Lakes seasonal Nov-Mar','Union contract renewal 8 months'] },
+    { name:'Monaco Precision Parts', country:'Monaco',    flag:'🇲🇨', cat:'Components',    score:18, grade:'A+',  trend:'improving',spend:290000,  lead:12, otd:99,  cert:'AS9100D — valid 2028', factors:['EUR/USD 6% variance within tolerance','Scale-up limit 200% base volume','Nice port routing no delay'] },
+    { name:'SwissPharm AG',          country:'Switzerland',flag:'🇨🇭',cat:'Chemicals',     score:15, grade:'A+',  trend:'stable',   spend:520000,  lead:21, otd:98,  cert:'ISO 9001 & GMP — valid 2029', factors:['CHF +9% cost on non-CHF contracts','Swiss Chemicals Act minor review','6-week custom formulation lead time'] },
+  ],
+  skus:[
+    { id:'SKU-882', name:'Circuit Assemblies',    days:11, status:'URGENT',  reorder:'8,100 units', value:65610 },
+    { id:'SKU-441', name:'Industrial Connectors', days:18, status:'ACTION',  reorder:'4,200 units', value:34200 },
+    { id:'SKU-1203',name:'Fiber Cable Sets',       days:34, status:'OK',     reorder:'—',            value:0 },
+  ],
+  disruptions:[
+    { supplier:'Pacific Freight Co', type:'Port Congestion', prob:78, exposure:340000, impact:'14-21 days', status:'UNMITIGATED' }
+  ],
+  totalSpend: 11820000,
+  savingsYTD: 1247000,
+};
+
+function procChat() {
+  return {
+    input: '',
+    typing: false,
+    messages: [],
+    recentTopics: [],
+    suggestions: [
+      'Which suppliers are at risk this week?',
+      'Show me critical inventory alerts',
+      'What is our total annual spend?',
+      'Which suppliers are in high-risk countries?',
+      'Summarise the active disruption',
+      'Which certifications are expiring soon?',
+      'Which supplier has the worst on-time delivery?',
+      'Compare risk scores across all suppliers',
+    ],
+    followUps: [
+      'What action should I take first?',
+      'Show me low-risk suppliers',
+      'What is the financial exposure?',
+      'Which countries have multiple suppliers?',
+      'Show certification expiry dates',
+    ],
+
+    init() {
+      this.$nextTick(() => lucide.createIcons());
+    },
+
+    autoResize(e) {
+      e.target.style.height = 'auto';
+      e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px';
+    },
+
+    scrollToBottom() {
+      this.$nextTick(() => {
+        const el = this.$refs.msgList;
+        if (el) el.scrollTop = el.scrollHeight;
+      });
+    },
+
+    clearChat() {
+      this.messages = [];
+      this.recentTopics = [];
+      this.$nextTick(() => lucide.createIcons());
+    },
+
+    sendSuggestion(s) {
+      this.input = s;
+      this.send();
+    },
+
+    now() {
+      return new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+    },
+
+    async send() {
+      const text = this.input.trim();
+      if (!text || this.typing) return;
+      this.input = '';
+      // Reset textarea height
+      this.$nextTick(() => {
+        const ta = this.$el.querySelector('textarea');
+        if (ta) ta.style.height = 'auto';
+      });
+
+      // Push user message
+      this.messages.push({ role:'user', text, time: this.now() });
+
+      // Track recent topics
+      if (!this.recentTopics.includes(text) && text.length < 60) {
+        this.recentTopics.unshift(text);
+        if (this.recentTopics.length > 5) this.recentTopics.pop();
+      }
+
+      this.scrollToBottom();
+
+      // Push typing indicator
+      const idx = this.messages.length;
+      this.messages.push({ role:'ai', typing:true, html:'', text:'', time: this.now(), accent:'' });
+      this.typing = true;
+      this.scrollToBottom();
+
+      // Simulate thinking delay
+      await new Promise(r => setTimeout(r, 700 + Math.random()*600));
+
+      // Try real backend first (4s timeout)
+      let html = null, accent = '';
+      try {
+        const ctrl = new AbortController();
+        setTimeout(() => ctrl.abort(), 4000);
+        const res = await fetch('http://localhost:8000/api/chat', {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ query: text }),
+          signal: ctrl.signal
+        });
+        const data = await res.json();
+        if (data && data.html) { html = data.html; accent = data.accent || ''; }
+      } catch(e) { /* offline — use local KB */ }
+
+      if (!html) {
+        const result = this.localAnswer(text);
+        html   = result.html;
+        accent = result.accent;
+      }
+
+      // Replace typing with real message
+      this.messages[idx] = { role:'ai', typing:false, html, text:'', time: this.now(), accent };
+      this.typing = false;
+      this.scrollToBottom();
+      this.$nextTick(() => lucide.createIcons());
+    },
+
+    /* ─────────────────────────────
+       LOCAL INTELLIGENCE ENGINE
+       Matches query → builds HTML
+    ───────────────────────────────*/
+    localAnswer(q) {
+      const ql = q.toLowerCase();
+      const s  = KB.suppliers;
+
+      /* ── helper builders ── */
+      const badge = (score) => {
+        if (score >= 65) return `<span class="badge badge-critical">${score} CRITICAL</span>`;
+        if (score >= 50) return `<span class="badge badge-high">${score} HIGH</span>`;
+        if (score >= 35) return `<span class="badge badge-medium">${score} MEDIUM</span>`;
+        return `<span class="badge badge-low">${score} LOW</span>`;
+      };
+      const trend = (t) => t==='rising'?'<span style="color:#fb7185">↑ Rising</span>':t==='improving'?'<span style="color:#34d399">↓ Improving</span>':'<span style="color:#fbbf24">→ Stable</span>';
+      const $m = (n) => '$' + n.toLocaleString();
+      const tableHead = (...cols) => `<table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>`;
+      const tableEnd = `</tbody></table>`;
+
+      /* ── RISK / AT RISK ── */
+      if (/risk|danger|threat|alert|concern|watch/i.test(ql)) {
+        const high = s.filter(x => x.score >= 50).sort((a,b) => b.score - a.score);
+        const html = `
+          <p class="section-title">🔴 Suppliers Requiring Attention</p>
+          ${tableHead('Supplier','Country','Risk','Trend','Top Factor')}
+          ${high.map(x=>`<tr>
+            <td><strong>${x.flag} ${x.name}</strong></td>
+            <td>${x.country}</td>
+            <td>${badge(x.score)}</td>
+            <td>${trend(x.trend)}</td>
+            <td style="color:#9ca3af;max-width:180px">${x.factors[0].split('—')[0]}</td>
+          </tr>`).join('')}
+          ${tableEnd}
+          <div class="metric-row">
+            <div class="metric"><div class="val" style="color:#fb7185">${high.filter(x=>x.score>=65).length}</div><div style="color:#9ca3af">Critical</div></div>
+            <div class="metric"><div class="val" style="color:#fbbf24">${high.filter(x=>x.score>=50&&x.score<65).length}</div><div style="color:#9ca3af">High</div></div>
+            <div class="metric"><div class="val" style="color:#fb7185">${$m(KB.disruptions.reduce((a,d)=>a+d.exposure,0))}</div><div style="color:#9ca3af">Total Exposure</div></div>
+          </div>
+          <p style="margin-top:.5rem"><a class="action-link" href="playbook.html">View Disruption Playbook →</a> <a class="action-link" href="agent.html">Run Sentinel Scan →</a></p>`;
+        return { html, accent: 'critical' };
+      }
+
+      /* ── INVENTORY / SKU / STOCK ── */
+      if (/sku|stock|inventory|reorder|units|circuit|connector|fiber|cable/i.test(ql)) {
+        const html = `
+          <p class="section-title">📦 Inventory Status</p>
+          ${tableHead('SKU','Description','Days Left','Status','Reorder Qty','Est. Value')}
+          ${KB.skus.map(k=>`<tr>
+            <td style="font-family:monospace;color:#9ca3af">${k.id}</td>
+            <td><strong>${k.name}</strong></td>
+            <td style="color:${k.days<=14?'#fb7185':k.days<=21?'#fbbf24':'#34d399'};font-weight:700">${k.days}</td>
+            <td><span class="badge badge-${k.status==='URGENT'?'urgent':k.status==='ACTION'?'high':'ok'}">${k.status}</span></td>
+            <td style="color:#d1d5db">${k.reorder}</td>
+            <td style="color:#d1d5db">${k.value>0?$m(k.value):'—'}</td>
+          </tr>`).join('')}
+          ${tableEnd}
+          <ul><li><strong>SKU-882 is critical</strong> — 11 days remaining, immediate reorder of 8,100 units needed</li><li>Total emergency reorder value: <strong>$99,810</strong></li></ul>
+          <p><a class="action-link" href="playbook.html">View Playbook for SKU Actions →</a></p>`;
+        return { html, accent: 'critical' };
+      }
+
+      /* ── SPEND / BUDGET / COST / FINANCIAL ── */
+      if (/spend|budget|cost|financ|annual|value|money|dollar|million/i.test(ql)) {
+        const sorted = [...s].sort((a,b) => b.spend - a.spend);
+        const html = `
+          <p class="section-title">💰 Annual Supplier Spend</p>
+          ${tableHead('Supplier','Category','Annual Spend','Risk','Grade')}
+          ${sorted.map(x=>`<tr>
+            <td><strong>${x.flag} ${x.name}</strong></td>
+            <td>${x.cat}</td>
+            <td style="color:#34d399;font-weight:600">${$m(x.spend)}</td>
+            <td>${badge(x.score)}</td>
+            <td style="color:${x.grade.startsWith('A')?'#34d399':x.grade.startsWith('B')?'#fbbf24':'#fb7185'};font-weight:700">${x.grade}</td>
+          </tr>`).join('')}
+          ${tableEnd}
+          <div class="metric-row">
+            <div class="metric"><div class="val" style="color:#34d399">${$m(KB.totalSpend)}</div><div style="color:#9ca3af">Total Annual Spend</div></div>
+            <div class="metric"><div class="val" style="color:#10b981">${$m(KB.savingsYTD)}</div><div style="color:#9ca3af">Savings YTD</div></div>
+            <div class="metric"><div class="val" style="color:#fb7185">${$m(sorted.filter(x=>x.score>=65).reduce((a,x)=>a+x.spend,0))}</div><div style="color:#9ca3af">Spend at Critical Risk</div></div>
+          </div>`;
+        return { html, accent: '' };
+      }
+
+      /* ── CERTIFICATION / EXPIRY / COMPLIANCE ── */
+      if (/cert|expir|compliance|iso|audit|oeko|iatf|gmp|reach|fda/i.test(ql)) {
+        const expiring = s.filter(x => x.cert.toLowerCase().includes('expir') || x.cert.toLowerCase().includes('31 days') || x.cert.toLowerCase().includes('45 days') || x.cert.toLowerCase().includes('60 days'));
+        const html = `
+          <p class="section-title">📋 Certification Status</p>
+          ${tableHead('Supplier','Certification','Status')}
+          ${s.map(x=>{
+            const isExpiring = x.cert.toLowerCase().includes('expir') || x.cert.includes('31 days') || x.cert.includes('45 days') || x.cert.includes('60 days');
+            return `<tr>
+              <td><strong>${x.flag} ${x.name}</strong></td>
+              <td style="color:#9ca3af">${x.cert.split('—')[0].trim()}</td>
+              <td><span class="badge ${isExpiring?'badge-urgent':'badge-ok'}">${isExpiring?'⚠ EXPIRING':'✓ VALID'}</span></td>
+            </tr>`;
+          }).join('')}
+          ${tableEnd}
+          <ul>${expiring.map(x=>`<li><strong>${x.name}</strong> — ${x.cert}</li>`).join('')}</ul>
+          <p style="color:#fb7185;font-size:.7rem"><strong>${expiring.length} certifications</strong> require renewal action. Compliance Agent can send renewal requests automatically.</p>`;
+        return { html, accent: expiring.length >= 2 ? 'warning' : '' };
+      }
+
+      /* ── ON-TIME DELIVERY / PERFORMANCE ── */
+      if (/on.time|deliver|performance|late|delay|otd|reliable/i.test(ql)) {
+        const sorted = [...s].sort((a,b) => a.otd - b.otd);
+        const html = `
+          <p class="section-title">⏱ On-Time Delivery Performance</p>
+          ${tableHead('Supplier','Category','OTD %','Lead Time','Risk')}
+          ${sorted.map(x=>`<tr>
+            <td><strong>${x.flag} ${x.name}</strong></td>
+            <td>${x.cat}</td>
+            <td style="color:${x.otd>=90?'#34d399':x.otd>=80?'#fbbf24':'#fb7185'};font-weight:700">${x.otd}%</td>
+            <td style="color:#9ca3af">${x.lead} days</td>
+            <td>${badge(x.score)}</td>
+          </tr>`).join('')}
+          ${tableEnd}
+          <ul><li>Worst performer: <strong>${sorted[0].flag} ${sorted[0].name}</strong> at ${sorted[0].otd}% OTD</li><li>Best performer: <strong>${sorted[sorted.length-1].flag} ${sorted[sorted.length-1].name}</strong> at ${sorted[sorted.length-1].otd}% OTD</li></ul>`;
+        return { html, accent: '' };
+      }
+
+      /* ── COUNTRY / GEOGRAPHY / REGION ── */
+      if (/countr|geograph|region|where|locat|asia|europe|middle.east|americas/i.test(ql)) {
+        const html = `
+          <p class="section-title">🌍 Suppliers by Country</p>
+          ${tableHead('Supplier','Country','Category','Risk Score')}
+          ${s.map(x=>`<tr>
+            <td><strong>${x.name}</strong></td>
+            <td>${x.flag} ${x.country}</td>
+            <td>${x.cat}</td>
+            <td>${badge(x.score)}</td>
+          </tr>`).join('')}
+          ${tableEnd}
+          <div class="metric-row">
+            <div class="metric"><div class="val">13</div><div style="color:#9ca3af">Countries</div></div>
+            <div class="metric"><div class="val" style="color:#fb7185">4</div><div style="color:#9ca3af">High-risk regions</div></div>
+            <div class="metric"><div class="val" style="color:#34d399">5</div><div style="color:#9ca3af">Low-risk countries</div></div>
+          </div>`;
+        return { html, accent: '' };
+      }
+
+      /* ── DISRUPTION / ACTIVE / MITIGATION ── */
+      if (/disrupt|active|mitigat|playbook|port|congestion|pacific|freight/i.test(ql)) {
+        const d = KB.disruptions[0];
+        const html = `
+          <p class="section-title">🚨 Active Disruption Status</p>
+          <div class="metric-row">
+            <div class="metric"><div class="val" style="color:#fb7185">${d.prob}%</div><div style="color:#9ca3af">Probability</div></div>
+            <div class="metric"><div class="val" style="color:#fb7185">$${(d.exposure/1000).toFixed(0)}K</div><div style="color:#9ca3af">Exposure</div></div>
+            <div class="metric"><div class="val">${d.impact}</div><div style="color:#9ca3af">Impact window</div></div>
+            <div class="metric"><div class="val" style="color:#fb7185;font-size:.75rem">UNMIT.</div><div style="color:#9ca3af">Status</div></div>
+          </div>
+          <ul>
+            <li><strong>Supplier:</strong> ${d.supplier} 🇸🇬</li>
+            <li><strong>Risk type:</strong> ${d.type} at PSA Singapore Terminal</li>
+            <li><strong>Affected SKUs:</strong> SKU-441, SKU-882, SKU-1203 (14 total)</li>
+            <li><strong>Action required:</strong> Select alternative logistics provider and activate playbook within 48 hours to avoid $340K exposure</li>
+          </ul>
+          <p><a class="action-link" href="playbook.html">View & Activate Playbook →</a></p>`;
+        return { html, accent: 'critical' };
+      }
+
+      /* ── COMPARE / ALL SUPPLIERS / OVERVIEW ── */
+      if (/compar|all supplier|overview|summar|list|show me|full|everyon/i.test(ql)) {
+        const html = `
+          <p class="section-title">📊 All Suppliers — Risk Overview</p>
+          ${tableHead('','Supplier','Category','Risk','Grade','OTD','Trend')}
+          ${s.sort((a,b)=>b.score-a.score).map(x=>`<tr>
+            <td style="font-size:1rem">${x.flag}</td>
+            <td><strong>${x.name}</strong><br><span style="color:#6b7280;font-size:.65rem">${x.country}</span></td>
+            <td style="color:#9ca3af">${x.cat}</td>
+            <td>${badge(x.score)}</td>
+            <td style="color:${x.grade.startsWith('A')?'#34d399':x.grade.startsWith('B')?'#fbbf24':'#fb7185'};font-weight:700">${x.grade}</td>
+            <td style="color:${x.otd>=90?'#34d399':x.otd>=80?'#fbbf24':'#fb7185'}">${x.otd}%</td>
+            <td>${trend(x.trend)}</td>
+          </tr>`).join('')}
+          ${tableEnd}`;
+        return { html, accent: '' };
+      }
+
+      /* ── WHAT SHOULD I DO / PRIORITY / ACTION ── */
+      if (/what.*(do|action|priorit|first|next|recommend|should)/i.test(ql) || /priorit|action|recommend|urgent/i.test(ql)) {
+        const html = `
+          <p class="section-title">⚡ Priority Actions — This Week</p>
+          <ul>
+            <li><strong style="color:#fb7185">[CRITICAL]</strong> Activate Pacific Freight Co disruption playbook — $340K exposure unmitigated. Select alternative logistics provider within 48hrs.</li>
+            <li><strong style="color:#fb7185">[URGENT]</strong> Place emergency reorder for SKU-882 Circuit Assemblies — 11 days stock remaining. 8,100 units = $65,610.</li>
+            <li><strong style="color:#fbbf24">[HIGH]</strong> Reorder SKU-441 Industrial Connectors within 7 days — 18 days stock, 4,200 units = $34,200.</li>
+            <li><strong style="color:#fbbf24">[HIGH]</strong> Pre-qualify secondary supplier for Fujikura Corp (Japan) — financial stress signals worsening, score 71.</li>
+            <li><strong style="color:#fbbf24">[HIGH]</strong> Monitor KarachiTex Mills (Pakistan) — rising risk 68, PKR depreciation and port delays compounding.</li>
+            <li><strong style="color:#fbbf24">[MEDIUM]</strong> Renew ISO 9001 cert for Fujikura Corp — expires in 31 days.</li>
+            <li><strong style="color:#fbbf24">[MEDIUM]</strong> Request OEKO-TEX renewal from GlobalTex Ltd — expires in 45 days.</li>
+          </ul>
+          <div class="metric-row">
+            <div class="metric"><div class="val" style="color:#fb7185">2</div><div style="color:#9ca3af">Critical actions</div></div>
+            <div class="metric"><div class="val" style="color:#fbbf24">5</div><div style="color:#9ca3af">High priority</div></div>
+            <div class="metric"><div class="val" style="color:#fb7185">$405,800</div><div style="color:#9ca3af">At-risk value</div></div>
+          </div>
+          <p><a class="action-link" href="playbook.html">Open Playbook →</a> <a class="action-link" href="timeline.html">View Risk Timeline →</a></p>`;
+        return { html, accent: 'critical' };
+      }
+
+      /* ── LOW RISK / SAFE / RELIABLE ── */
+      if (/low.risk|safe|reliab|best|top.perform|healthy|green/i.test(ql)) {
+        const low = s.filter(x => x.score < 35).sort((a,b) => a.score - b.score);
+        const html = `
+          <p class="section-title">✅ Low-Risk Suppliers</p>
+          ${tableHead('Supplier','Country','Risk Score','Grade','OTD','Annual Spend')}
+          ${low.map(x=>`<tr>
+            <td><strong>${x.flag} ${x.name}</strong></td>
+            <td>${x.country}</td>
+            <td>${badge(x.score)}</td>
+            <td style="color:#34d399;font-weight:700">${x.grade}</td>
+            <td style="color:#34d399">${x.otd}%</td>
+            <td style="color:#34d399">${$m(x.spend)}</td>
+          </tr>`).join('')}
+          ${tableEnd}
+          <ul><li>${low.length} suppliers are classified as low-risk (score below 35)</li><li><strong>SwissPharm AG</strong> and <strong>Monaco Precision Parts</strong> are the highest-rated at A+ grade</li><li>These suppliers are suitable candidates for increased order volume if needed</li></ul>`;
+        return { html, accent: 'success' };
+      }
+
+      /* ── SPECIFIC SUPPLIER lookup ── */
+      const match = s.find(x => ql.includes(x.name.toLowerCase().split(' ')[0].toLowerCase()) || ql.includes(x.country.toLowerCase()));
+      if (match) {
+        const x = match;
+        const html = `
+          <p class="section-title">${x.flag} ${x.name} — Full Profile</p>
+          <div class="metric-row">
+            <div class="metric"><div class="val" style="color:${x.score>=65?'#fb7185':x.score>=35?'#fbbf24':'#34d399'}">${x.score}</div><div style="color:#9ca3af">Risk Score</div></div>
+            <div class="metric"><div class="val" style="color:${x.grade.startsWith('A')?'#34d399':x.grade.startsWith('B')?'#fbbf24':'#fb7185'}">${x.grade}</div><div style="color:#9ca3af">Grade</div></div>
+            <div class="metric"><div class="val">${x.otd}%</div><div style="color:#9ca3af">On-Time</div></div>
+            <div class="metric"><div class="val">${x.lead}d</div><div style="color:#9ca3af">Lead Time</div></div>
+            <div class="metric"><div class="val" style="color:#34d399">${$m(x.spend)}</div><div style="color:#9ca3af">Annual Spend</div></div>
+          </div>
+          <p class="section-title">Top Risk Factors</p>
+          <ul>${x.factors.map(f=>`<li>${f}</li>`).join('')}</ul>
+          <p class="section-title">Certification</p>
+          <p style="color:#9ca3af;font-size:.7rem">${x.cert}</p>
+          <p style="margin-top:.5rem"><a class="action-link" href="suppliers.html">Full Profile →</a> <a class="action-link" href="agent.html">Run Sentinel Scan →</a></p>`;
+        return { html, accent: x.score >= 65 ? 'critical' : x.score >= 50 ? 'warning' : 'success' };
+      }
+
+      /* ── DEFAULT fallback ── */
+      const html = `
+        <p style="color:#d1d5db">I can help you with supply chain intelligence across these areas:</p>
+        <ul>
+          <li><strong>Risk analysis</strong> — "which suppliers are at risk?" or "show me critical suppliers"</li>
+          <li><strong>Inventory</strong> — "show me inventory alerts" or "SKU-882 status"</li>
+          <li><strong>Spend</strong> — "what is our total annual spend?" or "show me spend by supplier"</li>
+          <li><strong>Certifications</strong> — "which certifications are expiring?" or "compliance status"</li>
+          <li><strong>Delivery</strong> — "on-time delivery performance" or "which supplier is most reliable?"</li>
+          <li><strong>Actions</strong> — "what should I do first?" or "show me priority actions"</li>
+          <li><strong>Specific supplier</strong> — "tell me about Fujikura" or "Pakistan supplier status"</li>
+        </ul>
+        <p style="color:#6b7280;font-size:.7rem;margin-top:.5rem">Try one of the suggestion chips below to get started.</p>`;
+      return { html, accent: '' };
+    }
+  }
+}
+</script>
+</body>
+</html>
